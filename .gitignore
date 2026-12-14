@@ -7,3 +7,5 @@ next-env.d.ts
 *.log
 .DS_Store
 data/
+*.rdb
+*.tsbuildinfo

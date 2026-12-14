@@ -17,6 +17,8 @@
     "verify:auth": "pnpm --filter @support-agent/api verify:auth",
     "verify:answer": "pnpm --filter @support-agent/api verify:answer",
     "verify:retrieval": "pnpm --filter @support-agent/api verify:retrieval",
-    "verify:ingest": "pnpm --filter @support-agent/api verify:ingest"
+    "verify:ingest": "pnpm --filter @support-agent/api verify:ingest",
+    "verify:chat": "pnpm --filter @support-agent/api verify:chat",
+    "verify:scenarios": "pnpm --filter @support-agent/api verify:scenarios"
   }
 }

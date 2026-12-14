@@ -23,6 +23,7 @@ import { jsonSchema } from "../json-schema.js";
 import { parseInput } from "../parse-body.js";
 import { registerChatRoutes } from "./chat.js";
 import { registerDocumentRoutes } from "./documents.js";
+import { registerSupportRoutes } from "./support.js";
 
 const staffUserSchema = {
   type: "object",
@@ -250,6 +251,7 @@ export function registerV1Routes(app: FastifyInstance, config: ServerConfig): vo
 
   registerDocumentRoutes(app, config);
   registerChatRoutes(app, config);
+  registerSupportRoutes(app, config);
 
   if (config.DEMO_MODE) {
     app.post(

@@ -1,9 +1,10 @@
 import { Worker } from "bullmq";
+import { closeSummaryQueue, processSummaryJob, summaryJobSchema } from "./chat/summary.js";
 import { loadServerConfig } from "./config/server-config.js";
 import { closeIngestQueue, ingestJobSchema } from "./ingest/enqueue.js";
 import { processIngestJob } from "./ingest/process-document.js";
 import { reconcileIngest } from "./ingest/reconcile.js";
-import { INGEST_QUEUE } from "./queues.js";
+import { INGEST_QUEUE, SUMMARY_QUEUE } from "./queues.js";
 
 const config = loadServerConfig();
 if (!config.REDIS_URL) {
@@ -40,6 +41,21 @@ const reconcileTimer = setInterval(() => {
   });
 }, 30 * 60 * 1000);
 
+const summaryWorker = new Worker(
+  SUMMARY_QUEUE,
+  async (job) => {
+    const data = summaryJobSchema.parse(job.data);
+    await processSummaryJob(data);
+  },
+  { connection: { url: redisUrl, maxRetriesPerRequest: null }, concurrency: 1 },
+);
+
+summaryWorker.on("failed", (job, error) => {
+  process.stderr.write(
+    `${JSON.stringify({ msg: "summary failed", jobId: job?.id ?? null, error: error.message })}\n`,
+  );
+});
+
 worker.on("failed", (job, error) => {
   process.stderr.write(
     `${JSON.stringify({ msg: "ingest failed", jobId: job?.id ?? null, error: error.message })}\n`,
@@ -55,7 +71,9 @@ async function shutdown(): Promise<void> {
   shuttingDown = true;
   clearInterval(reconcileTimer);
   await worker.close();
+  await summaryWorker.close();
   await closeIngestQueue();
+  await closeSummaryQueue();
 }
 
 process.on("SIGTERM", () => {

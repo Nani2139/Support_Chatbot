@@ -24,7 +24,7 @@ const POLICY = [
   "Opened electronics are replaced only when they are defective.",
 ].join(" ");
 const QUESTION =
-  "What is the status of order SS-1001, and what spare ear-cushion code does the headphone return policy give?";
+  "What is the status of order SS-10001, and what spare ear-cushion code does the headphone return policy give?";
 
 const shop = demoOrgs.find((org) => org.slug === "shopsetu");
 if (!shop) throw new Error("missing shopsetu");
@@ -130,9 +130,9 @@ try {
   const answer = readString(reply.body, "answer");
   const orders = readArray(reply.body, "orders");
   const sources = readArray(reply.body, "sources");
-  const order = orders.find((item) => readString(item, "orderNumber") === "SS-1001");
+  const order = orders.find((item) => readString(item, "orderNumber") === "SS-10001");
   if (!order || readString(order, "status") !== "shipped") {
-    throw new Error(`order tool result missing shipped SS-1001: ${JSON.stringify(orders)}`);
+    throw new Error(`order tool result missing shipped SS-10001: ${JSON.stringify(orders)}`);
   }
   if (!sources.some((item) => readString(item, "content").includes("EAR-7DAY"))) {
     throw new Error(`search tool result missing EAR-7DAY: ${JSON.stringify(sources)}`);
@@ -145,7 +145,7 @@ try {
   const hidden = await createCustomerOrderTool({
     orgId: readString(customer, "id") ? (await orgIdFromMe(admin.token)) : "",
     customerId: readString(customer, "id"),
-  }).execute(JSON.stringify({ order_number: "SS-1002" }));
+  }).execute(JSON.stringify({ order_number: "SS-10002" }));
   const hiddenBody = JSON.parse(hidden) as { code?: string };
   if (hiddenBody.code !== "ORDER_NOT_FOUND") {
     throw new Error(`another customer's order was visible: ${hidden}`);
@@ -232,7 +232,21 @@ async function request(
     headers,
     payload: options.payload as never,
   })) as LightMyRequestResponse;
-  return { status: response.statusCode, body: response.json() };
+  if (response.body.startsWith("event:")) {
+    return { status: response.statusCode, body: doneEvent(response.body) };
+  }
+  return { status: response.statusCode, body: response.body.length > 0 ? response.json() : null };
+}
+
+function doneEvent(body: string): Record<string, unknown> {
+  for (const block of body.split("\n\n")) {
+    if (!block.includes("event: done")) continue;
+    const line = block.split("\n").find((item) => item.startsWith("data: "));
+    if (!line) break;
+    const parsed = JSON.parse(line.slice("data: ".length)) as unknown;
+    if (parsed && typeof parsed === "object") return parsed as Record<string, unknown>;
+  }
+  throw new Error(`chat stream had no done event: ${body.slice(0, 500)}`);
 }
 
 function readArray(body: unknown, key: string): Record<string, unknown>[] {

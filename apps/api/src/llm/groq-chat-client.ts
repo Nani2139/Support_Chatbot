@@ -27,7 +27,7 @@ export class GroqChatClient implements ChatClient {
         reasoning_effort: "low",
         include_reasoning: true,
         temperature: 0.6,
-        max_completion_tokens: MAX_COMPLETION_TOKENS,
+        max_completion_tokens: request.maxCompletionTokens ?? MAX_COMPLETION_TOKENS,
       });
       const message = completion.choices[0]?.message;
       if (!message) {
@@ -42,6 +42,57 @@ export class GroqChatClient implements ChatClient {
           argumentsJson: call.function.arguments,
         })),
         ...(message.reasoning ? { continuation: { reasoning: message.reasoning } } : {}),
+      };
+    } catch (error) {
+      if (error instanceof APIError && error.status === 429) {
+        throw new RateLimitedError(error.message);
+      }
+      throw error;
+    }
+  }
+
+  async stream(request: ChatRequest, onToken: (text: string) => void): Promise<AssistantMessage> {
+    try {
+      const stream = await this.client.chat.completions.create({
+        model: this.options.model,
+        messages: request.messages.map(toGroqMessage),
+        tools: request.tools?.map(toGroqTool),
+        tool_choice: request.tools?.length ? "auto" : undefined,
+        parallel_tool_calls: false,
+        reasoning_effort: "low",
+        include_reasoning: true,
+        temperature: 0.6,
+        max_completion_tokens: request.maxCompletionTokens ?? MAX_COMPLETION_TOKENS,
+        stream: true,
+      });
+      let content = "";
+      let reasoning = "";
+      let sawTool = false;
+      const calls = new Map<number, { id: string; name: string; argumentsJson: string }>();
+      for await (const chunk of stream) {
+        const delta = chunk.choices[0]?.delta;
+        if (!delta) continue;
+        if (delta.reasoning) reasoning += delta.reasoning;
+        if (delta.tool_calls?.length) sawTool = true;
+        if (delta.content) {
+          content += delta.content;
+          if (!sawTool) onToken(delta.content);
+        }
+        for (const call of delta.tool_calls ?? []) {
+          const current = calls.get(call.index) ?? { id: "", name: "", argumentsJson: "" };
+          if (call.id) current.id = call.id;
+          if (call.function?.name) current.name += call.function.name;
+          if (call.function?.arguments) current.argumentsJson += call.function.arguments;
+          calls.set(call.index, current);
+        }
+      }
+      return {
+        role: "assistant",
+        content,
+        toolCalls: [...calls.entries()]
+          .sort(([left], [right]) => left - right)
+          .map(([, call]) => call),
+        ...(reasoning ? { continuation: { reasoning } } : {}),
       };
     } catch (error) {
       if (error instanceof APIError && error.status === 429) {

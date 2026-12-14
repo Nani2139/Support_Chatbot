@@ -1,5 +1,6 @@
 import { buildApp } from "./app.js";
 import { loadServerConfig } from "./config/server-config.js";
+import { closeSummaryQueue } from "./chat/summary.js";
 import { closeIngestQueue } from "./ingest/enqueue.js";
 import { closeConversationLock } from "./infra/conversation-lock.js";
 import { createPostgresProbe } from "./infra/postgres.js";
@@ -24,6 +25,7 @@ async function shutdown(signal: string): Promise<void> {
   app.log.info({ signal }, "shutting down");
   await app.close();
   await closeIngestQueue();
+  await closeSummaryQueue();
   await closeConversationLock();
   await postgres.close();
   await redis.close();

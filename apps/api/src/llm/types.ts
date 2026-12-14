@@ -46,10 +46,12 @@ export type ChatMessage = SystemMessage | UserMessage | AssistantMessage | ToolR
 export interface ChatRequest {
   messages: ChatMessage[];
   tools?: ToolDefinition[];
+  maxCompletionTokens?: number;
 }
 
 export interface ChatClient {
   complete(request: ChatRequest): Promise<AssistantMessage>;
+  stream?(request: ChatRequest, onToken: (text: string) => void): Promise<AssistantMessage>;
 }
 
 export type EmbeddingTask = "RETRIEVAL_DOCUMENT" | "RETRIEVAL_QUERY";

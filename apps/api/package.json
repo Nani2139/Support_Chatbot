@@ -19,7 +19,9 @@
     "verify:auth": "tsx src/auth/verify-roles.ts",
     "verify:answer": "tsx src/verify-answer.ts",
     "verify:retrieval": "tsx src/verify-retrieval.ts",
-    "verify:ingest": "tsx src/verify-ingest.ts"
+    "verify:ingest": "tsx src/verify-ingest.ts",
+    "verify:chat": "tsx src/verify-chat.ts",
+    "verify:scenarios": "tsx src/verify-scenarios.ts"
   },
   "dependencies": {
     "@fastify/cors": "^11.4.3",

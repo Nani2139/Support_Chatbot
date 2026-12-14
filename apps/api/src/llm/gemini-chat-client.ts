@@ -29,7 +29,7 @@ export class GeminiChatClient implements ChatClient {
         ...(request.tools?.length
           ? { tools: request.tools.map(toGeminiTool), tool_choice: "auto" as const }
           : {}),
-        max_completion_tokens: MAX_COMPLETION_TOKENS,
+        max_completion_tokens: request.maxCompletionTokens ?? MAX_COMPLETION_TOKENS,
       });
       const message = completion.choices[0]?.message;
       if (!message) {

@@ -26,6 +26,8 @@ export const conversation = pgTable(
       .notNull()
       .references(() => customer.id, { onDelete: "cascade" }),
     status: text("status").notNull().default("open"),
+    summary: text("summary"),
+    summaryUntilSeq: integer("summary_until_seq").notNull().default(0),
     createdAt: createdAtColumn(),
   },
   (table) => [
@@ -34,6 +36,7 @@ export const conversation = pgTable(
       "conversation_status",
       sql`${table.status} in ('open', 'escalated', 'closed')`,
     ),
+    check("conversation_summary_until_seq", sql`${table.summaryUntilSeq} >= 0`),
     tenantIsolationPolicy("conversation"),
   ],
 ).enableRLS();
@@ -70,6 +73,7 @@ export const supportTicket = pgTable(
     conversationId: uuid("conversation_id")
       .notNull()
       .references(() => conversation.id, { onDelete: "cascade" }),
+    ticketNumber: text("ticket_number").notNull(),
     category: text("category").notNull(),
     orderId: uuid("order_id").references(() => customerOrder.id, { onDelete: "set null" }),
     status: text("status").notNull().default("open"),
@@ -77,6 +81,7 @@ export const supportTicket = pgTable(
     createdAt: createdAtColumn(),
   },
   (table) => [
+    uniqueIndex("support_ticket_org_number").on(table.orgId, table.ticketNumber),
     uniqueIndex("support_ticket_open_key")
       .on(
         table.orgId,

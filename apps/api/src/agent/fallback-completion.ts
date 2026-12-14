@@ -22,10 +22,11 @@ export async function completeWithFallback(input: {
   fallback: ChatClient;
   messages: readonly ChatMessage[];
   tools: readonly Tool[];
+  onTool?: (event: { phase: "start" | "end"; name: string; result?: string }) => void;
 }): Promise<FallbackCompletion> {
   const definitions = input.tools.map((tool) => tool.definition);
   try {
-    const answer = await answerFromReplay(input.fallback, input.messages, definitions, input.tools);
+    const answer = await answerFromReplay(input.fallback, input.messages, definitions, input.tools, input.onTool);
     return { answer, mode: "replay" };
   } catch (error) {
     if (!(error instanceof ToolTranscriptRejectedError)) throw error;
@@ -45,13 +46,14 @@ async function answerFromReplay(
   messages: readonly ChatMessage[],
   definitions: ToolDefinition[],
   tools: readonly Tool[],
+  onTool?: (event: { phase: "start" | "end"; name: string; result?: string }) => void,
 ): Promise<string> {
   const first = await fallback.complete({ messages: [...messages], tools: definitions });
   if (first.toolCalls.length === 0) {
     return requireAnswer(first);
   }
   const second = await fallback.complete({
-    messages: await applyToolResults(messages, first, tools),
+    messages: await applyToolResults(messages, first, tools, onTool),
     tools: definitions,
   });
   return requireAnswer(second);

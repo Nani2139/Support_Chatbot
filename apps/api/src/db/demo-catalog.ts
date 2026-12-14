@@ -43,12 +43,12 @@ export const demoOrgs: readonly DemoOrg[] = [
       {
         email: "ravi@shopsetu.test",
         name: "Ravi Kumar",
-        orders: [{ orderNumber: "SS-1001", status: "shipped" }],
+        orders: [{ orderNumber: "SS-10001", status: "shipped" }],
       },
       {
         email: "meera@shopsetu.test",
         name: "Meera Iyer",
-        orders: [{ orderNumber: "SS-1002", status: "processing" }],
+        orders: [{ orderNumber: "SS-10002", status: "processing" }],
       },
     ],
   },
@@ -71,12 +71,12 @@ export const demoOrgs: readonly DemoOrg[] = [
       {
         email: "ananya@swadesh.test",
         name: "Ananya Das",
-        orders: [{ orderNumber: "SW-2001", status: "delivered" }],
+        orders: [{ orderNumber: "SWT-20001", status: "delivered" }],
       },
       {
         email: "kabir@swadesh.test",
         name: "Kabir Shah",
-        orders: [{ orderNumber: "SW-2002", status: "shipped" }],
+        orders: [{ orderNumber: "SWT-20002", status: "shipped" }],
       },
     ],
   },

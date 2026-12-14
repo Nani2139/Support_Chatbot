@@ -8,6 +8,20 @@
       "when": 1797235518564,
       "tag": "0000_tenant_schema",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797238124401,
+      "tag": "0001_conversation_summary",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797238662982,
+      "tag": "0002_ticket_number",
+      "breakpoints": true
     }
   ]
 }
