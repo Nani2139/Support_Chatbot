@@ -1,0 +1,22 @@
+{
+  "name": "support-agent",
+  "private": true,
+  "packageManager": "pnpm@9.15.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @support-agent/api dev",
+    "dev:worker": "pnpm --filter @support-agent/api dev:worker",
+    "build": "pnpm --filter @support-agent/shared build && pnpm --filter @support-agent/api build",
+    "typecheck": "pnpm --filter @support-agent/shared build && pnpm -r --filter !@support-agent/shared typecheck",
+    "db:migrate": "pnpm --filter @support-agent/api db:migrate",
+    "db:seed": "pnpm --filter @support-agent/api db:seed",
+    "verify:llm": "pnpm --filter @support-agent/api verify:llm",
+    "verify:tenant": "pnpm --filter @support-agent/api verify:tenant",
+    "verify:auth": "pnpm --filter @support-agent/api verify:auth",
+    "verify:answer": "pnpm --filter @support-agent/api verify:answer",
+    "verify:retrieval": "pnpm --filter @support-agent/api verify:retrieval",
+    "verify:ingest": "pnpm --filter @support-agent/api verify:ingest"
+  }
+}

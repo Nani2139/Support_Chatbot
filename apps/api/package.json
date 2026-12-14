@@ -1,0 +1,50 @@
+{
+  "name": "@support-agent/api",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @support-agent/shared build && tsx watch src/server.ts",
+    "dev:worker": "pnpm --filter @support-agent/shared build && tsx watch src/worker.ts",
+    "start": "node dist/start.js",
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "tsx src/db/migrate.ts",
+    "db:seed": "tsx src/db/run-seed.ts",
+    "verify:llm": "tsx src/verify-llm.ts",
+    "verify:tenant": "tsx src/db/verify-tenant-isolation.ts",
+    "verify:auth": "tsx src/auth/verify-roles.ts",
+    "verify:answer": "tsx src/verify-answer.ts",
+    "verify:retrieval": "tsx src/verify-retrieval.ts",
+    "verify:ingest": "tsx src/verify-ingest.ts"
+  },
+  "dependencies": {
+    "@fastify/cors": "^11.4.3",
+    "@fastify/helmet": "^13.2.1",
+    "@fastify/multipart": "^10.1.10",
+    "@fastify/rate-limit": "^11.3.0",
+    "@fastify/swagger": "^9.10.0",
+    "@google/genai": "^3.9.0",
+    "@scalar/fastify-api-reference": "^1.88.0",
+    "@support-agent/shared": "workspace:*",
+    "bullmq": "^6.7.14",
+    "drizzle-orm": "^0.45.4",
+    "fastify": "^5.12.9",
+    "groq-sdk": "^1.6.0",
+    "ioredis": "^6.1.1",
+    "openai": "^7.74.0",
+    "pg": "^8.23.1",
+    "unpdf": "^3.1.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
+    "drizzle-kit": "^0.31.11",
+    "tsx": "^4.23.16",
+    "typescript": "^7.0.2"
+  }
+}
