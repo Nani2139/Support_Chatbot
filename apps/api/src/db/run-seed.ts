@@ -1,6 +1,9 @@
+import { loadLocalEnv } from "../config/load-local-env.js";
 import { closeDb } from "./client.js";
 import { DEMO_PASSWORD } from "./demo-catalog.js";
 import { seedDemo } from "./seed.js";
+
+loadLocalEnv();
 
 try {
   const seeded = await seedDemo();

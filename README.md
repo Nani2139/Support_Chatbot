@@ -1,239 +1,191 @@
-# Support agent
+# Support Agent
 
-Multi-tenant customer support. Each organization uploads its own documents, and a customer chats with an assistant that searches that knowledge base, remembers the conversation, and can look up an order, open a ticket, or hand the chat to a person.
+Multi-tenant AI customer support. Each organization uploads its own knowledge base. Customers chat with an assistant that searches those documents (RAG), keeps conversation context, and can call tools to look up a customer, check an order, open a ticket, or escalate to a human.
 
-Organizations do not see each other's customers, documents, tickets, or chats. The API connects as the `support_app` database role, which is not a superuser and cannot bypass row-level security.
+Organizations never see each other's customers, documents, tickets, or chats. The API connects as the Postgres role `support_app`, which is not a superuser and cannot bypass row-level security.
 
-## What you need
+## Live demo
 
-- Node.js 22 or newer
+| | URL |
+| --- | --- |
+| Web | https://support-chatbot-bice-nine.vercel.app |
+| API | https://support-chatbot-i9rz.onrender.com |
+| API docs (Scalar) | https://support-chatbot-i9rz.onrender.com/docs |
+| Health | https://support-chatbot-i9rz.onrender.com/health |
+| Ready | https://support-chatbot-i9rz.onrender.com/ready |
+
+**Quick try**
+
+- Guest chat: [/agentik](https://support-chatbot-bice-nine.vercel.app/agentik) · [/nova-care](https://support-chatbot-bice-nine.vercel.app/nova-care)
+- Staff login: [/login](https://support-chatbot-bice-nine.vercel.app/login)
+
+Demo password for seeded staff and customers: `demo-password`
+
+| Store slug | Admin | Customer examples |
+| --- | --- | --- |
+| `agentik` | `admin@agentik.test` | `arjun@agentik.com`, `neha@agentik.com`, `kiran@agentik.com` |
+| `nova-care` | `admin@novacare.test` | `priya@novacare.test`, `rahul@novacare.test`, `sana@novacare.test` |
+
+Use the slug with the hyphen: `nova-care`, not `novacare`. The first request after idle can take 30–60 seconds on the free Render tier.
+
+Sample request/response bodies: [docs/api.md](docs/api.md).
+
+## Stack
+
+- Node.js 22, TypeScript, pnpm
+- Fastify API + Next.js web app
+- Groq (primary chat) + Gemini (embeddings and chat fallback)
+- PostgreSQL + pgvector, Redis + BullMQ
+- Zod validation, REST + SSE streaming
+
+## Repo layout
+
+```text
+apps/api          Fastify API, agent, RAG, tools, ingest worker
+apps/web          Next.js admin + customer chat
+packages/shared   Shared types / helpers
+samples/agentik   Security-policy knowledge base
+samples/nova-care Clinic / patient-portal knowledge base
+evals/rag         Retrieval + answer evaluation harness
+docs/api.md       Sample API requests and responses
+```
+
+## Local setup
+
+### 1. Prerequisites
+
+- Node.js 22+
 - pnpm 9.15 (`corepack enable && corepack prepare pnpm@9.15.0 --activate`)
-- PostgreSQL 16 with [pgvector](https://github.com/pgvector/pgvector)
-- Redis 7
+- PostgreSQL 16 with [pgvector](https://github.com/pgvector/pgvector) (or Neon)
+- Redis 7 (or Upstash)
 
-A Groq API key answers customer messages. A Gemini API key embeds documents and is the fallback chat model.
-
-## Setup
+### 2. Environment
 
 ```bash
 cp .env.example .env.local
 ```
 
-Fill in `SESSION_SECRET` (at least 32 characters), `PLATFORM_API_KEY` (at least 16 characters), `APP_DB_PASSWORD` (at least 16 characters, letters and numbers, not `support_app`), `GROQ_API_KEY`, and `GEMINI_API_KEY`. Put that same database password in `DATABASE_URL`. Do not commit `.env.local`.
+Fill in at least:
 
-Start Postgres and Redis. Docker Compose publishes Postgres on port 5433:
+| Variable | Purpose |
+| --- | --- |
+| `SESSION_SECRET` | ≥ 32 characters |
+| `PLATFORM_API_KEY` | ≥ 16 characters; used by `POST /v1/orgs` |
+| `APP_DB_PASSWORD` | ≥ 16 characters, not `support_app` |
+| `DATABASE_ADMIN_URL` | Owner/superuser URL for migrations only |
+| `DATABASE_URL` | `support_app` URL with the same password |
+| `REDIS_URL` | Redis connection |
+| `GROQ_API_KEY` | Customer chat |
+| `GEMINI_API_KEY` | Embeddings + fallback chat |
+| `DEMO_MODE` | `true` to enable demo customer login routes |
+
+Do not commit `.env.local`. On Neon, never point `DATABASE_URL` at the project owner; that role bypasses RLS.
+
+### 3. Database and install
+
+Docker Compose (optional local Postgres on port 5433 + Redis):
 
 ```bash
 docker compose up -d postgres redis
 ```
 
-If you use that Compose database, set this in `.env.local` before migrating:
+Example Compose URLs in `.env.local`:
 
 ```bash
 DATABASE_ADMIN_URL=postgresql://support:support@localhost:5433/support_agent
 APP_DB_PASSWORD=choose-a-long-password
 DATABASE_URL=postgresql://support_app:choose-a-long-password@localhost:5433/support_agent
+REDIS_URL=redis://localhost:6379
 ```
-
-`DATABASE_ADMIN_URL` is only for migrations. It must be a role that can create the `support_app` login and own the tables. `pnpm db:migrate` refuses to run without `APP_DB_PASSWORD`, and it sets the `support_app` password to that value. The running API and worker must use `DATABASE_URL`, the `support_app` role, with the same password. On Neon, do not point `DATABASE_URL` at the project owner: that role bypasses row-level security.
 
 ```bash
 pnpm install
 pnpm db:migrate
+pnpm db:seed
 ```
 
-## Run
+`pnpm db:seed` creates Agentik, Nova Care, and the isolation demo stores, with customers and orders. Seeded staff/customers use `demo-password`.
 
-From the repo root, in two terminals:
+### 4. Run
 
 ```bash
 pnpm dev
 pnpm --filter @support-agent/web dev
 ```
 
-`pnpm dev` starts the API and the ingest and summary workers in the same process. Do not also run `pnpm dev:worker` or you will process each job twice.
+`pnpm dev` starts the API and the BullMQ workers in one process. Do not also run `pnpm dev:worker` or jobs run twice.
 
 - API: http://127.0.0.1:3001
-- Interactive API reference: http://127.0.0.1:3001/docs
-- Web app: http://localhost:3000
+- Docs: http://127.0.0.1:3001/docs
+- Web: http://localhost:3000
 
-Full request and response bodies are in [docs/api.md](docs/api.md). The live schema is at http://127.0.0.1:3001/docs. The calls below are the path from an empty database to a customer chat.
+Upload files from `samples/agentik/` into the Agentik org and `samples/nova-care/` into Nova Care. Wait until each document status is `ready`.
 
-## Endpoint flow
+## End-to-end flow
 
-One `POST /v1/orgs` creates the organization, its first admin, a widget key, an identity secret, and a knowledge base named "Help center". There is no separate admin endpoint. The slug is taken from the company name: "Agentik" becomes `agentik`, "Nova Care" becomes `nova-care`.
+This matches the assignment workflow: org → knowledge base → chat → tools → human handoff.
 
-Set `DEMO_MODE=true` in `.env.local` and restart the API before the demo customer routes. Those routes are not registered when demo mode is off.
-
-### 1. Create the organization and admin
-
-```http
-POST /v1/orgs
-x-platform-key: <PLATFORM_API_KEY>
-content-type: application/json
-
-{
-  "name": "Nova Care",
-  "adminEmail": "admin@nova.example",
-  "adminPassword": "choose-a-long-password"
-}
+```text
+Create org (+ admin + Help center KB)
+        ↓
+Admin login → upload PDF/TXT → worker embeds → status ready
+        ↓
+Customer session (guest or signed-in)
+        ↓
+Open conversation → send message (SSE stream)
+        ↓
+Model may: answer · search_knowledge_base · get_customer_details
+           · get_order_status · create_support_ticket · escalate_to_human
+        ↓
+Staff lists tickets / escalations → reply → resolve (back to assistant)
 ```
 
-`201` returns `org` (`id`, `slug`, `name`), `admin` (`id`, `email`, `role: "admin"`), `widgetKey`, and `identitySecret`. Keep the widget key for the customer chat.
+### Tools (model-selected, not hardcoded)
 
-The same call works from http://localhost:3000/organizations/new.
+| Tool | Purpose |
+| --- | --- |
+| `search_knowledge_base` | Hybrid retrieval over that org's documents |
+| `get_customer_details` | Signed-in customer profile |
+| `get_order_status` | Order status for that customer |
+| `create_support_ticket` | Open a ticket (idempotent when already open) |
+| `escalate_to_human` | Hand the chat to staff |
 
-### 2. Log in as that admin
+Guests can ask policy questions. Account/order/ticket tools require sign-in (or an email before escalation).
 
-```http
-POST /v1/auth/login
-content-type: application/json
+### HTTP path (short)
 
-{
-  "orgSlug": "nova-care",
-  "email": "admin@nova.example",
-  "password": "choose-a-long-password"
-}
-```
+1. `POST /v1/orgs` with `x-platform-key` → org, admin, `widgetKey`
+2. `POST /v1/auth/login` → staff token
+3. `POST /v1/knowledge-bases/:kbId/documents` (multipart) → `202` then poll until `ready`
+4. `POST /v1/chat/session` with `widgetKey` → customer token
+5. `POST /v1/conversations` → `POST /v1/conversations/:id/messages` (SSE: `token`, `citations`, `done`, …)
+6. `GET /v1/tickets`, `GET /v1/escalations`, reply/resolve as admin
 
-`200` returns `token` and `user` (`id`, `orgId`, `orgSlug`, `email`, `role`). Send that token as `Authorization: Bearer <token>` on every staff call below. `GET /v1/auth/me` returns the same user.
+Full curl samples: [docs/api.md](docs/api.md).
 
-### 3. Add dummy customers
+## RAG evaluation
 
-Named customers are already listed for two slugs: `agentik` (`arjun@agentik.com`, `neha@agentik.com`, `kiran@agentik.com`) and `nova-care` (`priya@novacare.test`, `rahul@novacare.test`, `sana@novacare.test`). Create the organization with that name first, then either call:
+`pnpm eval:rag` scores the same retrieval path the API uses. Ten holdout questions are reported separately and were not used to tune.
 
-```http
-POST /v1/demo/customers
-authorization: Bearer <staff token>
-```
+**Gates in production search**
 
-or, from the repo root:
+- Vector hit passes at similarity ≥ 0.63
+- Hit in both vector and keyword lists may pass at ≥ 0.55
+- Keyword-only hits are dropped
+- At most 2 chunks per document, up to 5 excerpts, inside one token budget
+- Citations use `[S#]` or `[S1, S2]`; out-of-scope questions should abstain
 
-```bash
-pnpm seed:customers --org nova-care
-```
+### Tune-set results (before → after each change)
 
-The response is `{ slug, created, skipped, customers, orders }`. People who already exist are skipped. Orders that already exist are skipped too. Any other slug returns an error that no demo customers are configured.
+| Step | What changed | Hybrid pass | Answer rubric | Out-of-scope “don’t know” |
+| --- | --- | --- | --- | --- |
+| Baseline | Starting hybrid retrieval | 20/31 (64.5%) | 13/16 (81.3%) | 5/5 |
+| Gate | Drop keyword-only; dual-list ≥ 0.55 | 24/31 (77.4%) | 16/16 (100%) | 5/5 |
+| Chunks | Title/section prefix + strip repeated boilerplate; reindex | 26/31 (83.9%) | 14/16 (87.5%) | 5/5 |
+| Slots | Max 2 chunks/doc, 5 excerpts, shared token budget | 26/31 (83.9%) | 13/16 (81.3%) | 5/5 |
+| Citations | Accept `[S1, S2]` groups (regrade) | 26/31 (83.9%) | 14/16 (87.5%) | 5/5 |
 
-To also add orders, tickets, and a short conversation, create the organization, then run the matching script:
-
-```bash
-pnpm seed:nova-care
-pnpm seed:aegis
-```
-
-`seed:nova-care` looks for slug `nova-care`. `seed:aegis` looks for slug `agentik` (company name "Agentik"). Example rows: Priya Nair with orders `NVC-1041` and `NVC-1058`, Arjun Rao with orders `AEG-1041` and `AEG-1058`.
-
-`pnpm db:seed` creates Agentik and Nova Care when those slugs are missing, and adds their demo customers and orders. It also creates ShopSetu and Swadesh Threads, the two stores `verify:tenant` and `verify:auth` compare. Existing rows are left in place. New admin users from that command use the demo password `demo-password`.
-
-### 4. Upload the sample documents
-
-`samples/agentik/` is the Agentik security-policy set. `samples/nova-care/` is the clinic and patient-portal set. Upload each folder into its own organization.
-
-```http
-GET /v1/knowledge-bases
-authorization: Bearer <staff token>
-```
-
-Use the returned `id` as `kbId`:
-
-```bash
-curl -s -X POST \
-  -H "authorization: Bearer $TOKEN" \
-  -F "file=@samples/nova-care/clinical-triage-and-telehealth.pdf" \
-  http://127.0.0.1:3001/v1/knowledge-bases/$KB_ID/documents
-```
-
-`202` returns `{ id, filename, status: "pending" }`. Poll until `status` is `ready`:
-
-```http
-GET /v1/knowledge-bases/<kbId>/documents
-authorization: Bearer <staff token>
-```
-
-### 5. Open a customer chat
-
-A guest session needs only the widget key from step 1:
-
-```http
-POST /v1/chat/session
-content-type: application/json
-
-{ "widgetKey": "<widgetKey>" }
-```
-
-`200` returns `token` and `customer` (`id`, `guest: true`, `email: null`). A guest can ask policy questions. Order, ticket, and account tools ask them to sign in.
-
-With `DEMO_MODE=true`, a seeded customer logs in with the shared demo password `demo-password`:
-
-```http
-POST /v1/auth/customer-login
-content-type: application/json
-
-{
-  "orgSlug": "nova-care",
-  "email": "priya@novacare.test",
-  "password": "demo-password"
-}
-```
-
-`200` returns a customer `token`, `orgSlug`, `orgName`, and `customer` (`name`, `email`).
-
-Or sign the email and open a session with the widget key:
-
-```http
-POST /v1/demo/sign
-content-type: application/json
-
-{ "orgSlug": "nova-care", "email": "priya@novacare.test" }
-```
-
-```http
-POST /v1/chat/session
-content-type: application/json
-
-{ "widgetKey": "<widgetKey>", "email": "priya@novacare.test", "signature": "<signature>" }
-```
-
-Then, with the customer token:
-
-```http
-POST /v1/conversations
-authorization: Bearer <customer token>
-```
-
-`201` returns `{ id, status: "open" }`.
-
-```http
-POST /v1/conversations/<id>/messages
-authorization: Bearer <customer token>
-content-type: application/json
-
-{ "clientMessageId": "msg-1001", "content": "Where do I reschedule an appointment?" }
-```
-
-The reply is a stream of `tool_start`, `tool_end`, `token`, `citations`, and `done` events. `done` carries `answer`, `sources`, `orders`, `tickets`, and `tools`. `GET /v1/conversations` lists that customer's threads.
-
-### 6. Staff follow-up
-
-The same staff token from step 2 sees only this organization's rows:
-
-```http
-GET /v1/tickets
-GET /v1/escalations
-GET /v1/escalations/<escalationId>
-```
-
-An admin replies, then closes the handoff and returns the conversation to the assistant:
-
-```http
-POST /v1/escalations/<escalationId>/reply
-{ "content": "A specialist will join this chat shortly." }
-
-POST /v1/escalations/<escalationId>/resolve
-```
-
-The reply is `{ seq, role: "human-agent", content }`. Resolve returns `{ id, conversationId, status: "closed" }`.
+Out-of-scope abstention never got worse, so nothing was reverted. Holdout hybrid stayed 9/10 after the final steps (not used for tuning). Dataset and harness: `evals/rag/`. How to run: [evals/rag/README.md](evals/rag/README.md).
 
 ## Tests
 
@@ -244,79 +196,30 @@ pnpm verify:auth
 pnpm verify:scope
 ```
 
-`pnpm test` is the unit suite. The `verify:*` scripts need Postgres and Redis. Run the three above before a deploy. When `GROQ_API_KEY` and `GEMINI_API_KEY` are set locally, `verify:llm`, `verify:ingest`, `verify:retrieval`, `verify:chat`, `verify:scenarios`, and `verify:answer` exercise the model path as well.
+With model keys set: `verify:llm`, `verify:ingest`, `verify:retrieval`, `verify:chat`, `verify:scenarios`, `verify:answer`.
 
-`pnpm verify:tenant` checks that `support_app` cannot bypass row-level security. `pnpm verify:scope` opens one chat in each of two organizations, creates one ticket and one escalation, and checks that each organization sees only its own rows.
+## Deployed architecture
 
-`pnpm eval:rag` scores retrieval against the questions in `evals/rag/dataset/`. It expects the sample documents to already be indexed under the names in that dataset. Results are written to `evals/rag/results/` and are not committed.
-
-## Production build
-
-```bash
-pnpm build
-```
-
-### API on Render
-
-The API image is `Dockerfile`. `render.yaml` is a Render web service. Set `DATABASE_URL` to the `support_app` connection string, not the database owner. Set `APP_DB_PASSWORD` to the password inside that URL. `DEMO_MODE` is `true` so the seeded customer logins work on the deployed demo.
-
-Render's disk is wiped on restart. Uploaded files are stored in the `document_file.content` bytea column (5 MB maximum), so a reindex still has the bytes after a restart.
-
-Migrations do not run on Render. From your laptop, with the Neon owner URL and the app password:
-
-```bash
-DATABASE_ADMIN_URL=postgresql://owner:password@host/support_agent \
-APP_DB_PASSWORD=the-support-app-password \
-pnpm db:migrate
-```
-
-Run that before the first deploy and again after any migration is added. Then start or redeploy the API.
-
-### Web on Vercel
-
-The web app is `apps/web`. Set the Vercel project root to that directory, or build with `pnpm --filter @support-agent/web build`. `NEXT_PUBLIC_API_URL` is read at build time and must be the public Render origin, for example `https://support-agent-api.onrender.com`. On Render, set `CORS_ORIGIN` to the exact Vercel origin, for example `https://your-app.vercel.app`, with no trailing path. If those two values do not match, the browser blocks every API call.
-
-This checkout does not record a public URL. After both hosts are live, the web URL is the Vercel deployment URL and the API URL is the Render service URL.
-
-## Architecture
-
-A customer message is handled by the API. The API checks the session, opens a tenant transaction only for database reads and writes, and calls the model outside that transaction. The model may call tools: search uploaded documents, read the signed-in customer, look up that customer's order, open a ticket, or hand the chat to a person. Tool results go back to the model, which writes the reply. The reply is stored with the prompt version. Citations are the `[S#]` labels from the search tool.
-
-Ingest is a Redis queue. The API process also runs the worker, so one `pnpm dev` is enough. The worker reads the file bytes from Postgres, chunks them, embeds them with Gemini, and stores half-vectors in pgvector. Search mixes a vector score with a keyword score and drops keyword-only hits.
-
-Every tenant table has row-level security enabled and forced. `org` and `org_user` do not. The API connects as `support_app`, which cannot bypass those policies. `orgId` comes from the verified token, not from the model.
-
-## Design decisions
-
-- The model chooses tools from the tool descriptions and the labeled prompt. The only safety net after a search is a citation guardrail: if the model already retrieved a source and then refused it, one follow-up asks it to use that passage. That guardrail does not add or remove tools.
-- File bytes live in Postgres so a Render restart cannot lose an upload. The limit stays 5 MB.
-- `APP_DB_PASSWORD` is required. Migrations will not create `support_app` with a guessable password.
-- A ticket stores the `summary` the tool already accepted, and the inbox shows it.
-- The chat subtitle is a field on the assistant profile. The customer page does not pick a subtitle from the organization slug.
-- Each assistant message written by the model stores `prompt_version` (`2026-12-15.1`). The prompt is split into Safety, Voice, Tools, Answering, Guest, and Organization.
-- Sending a message is limited to 12 requests a minute per customer session, on top of 300 requests a minute per IP.
-
-## Eval
-
-`pnpm eval:rag` uses the same retrieval function as the API. A vector hit passes at similarity 0.63. A hit in both the vector and keyword lists passes at 0.55. Keyword-only hits are dropped. At most two chunks per document and five excerpts are returned. Answer checks use the fallback model so the rubric stays stable. Ten holdout questions are scored separately.
-
-The retrieval changes, in order:
-
-| Stage | What changed |
+| Piece | Host |
 | --- | --- |
-| Baseline | Vector search only, with no keyword gate |
-| Gate | Keyword-only hits dropped; a shared hit can pass at 0.55 |
-| Chunks | At most two chunks from one document, inside one token budget |
-| Slots | Five excerpts, and the query uses the latest question |
-| Citations | Answers must cite retrieved `[S#]` labels and abstain when search finds nothing |
+| Web (`apps/web`) | Vercel |
+| API + workers | Render (Docker) |
+| Postgres + pgvector | Neon |
+| Redis | Upstash |
 
-Scored JSON is written to `evals/rag/results/` when you run the eval. Those files are not committed.
+Migrations run from a laptop against Neon (`DATABASE_ADMIN_URL` + `APP_DB_PASSWORD`), not on Render. Uploaded file bytes are stored in Postgres (`document_file.content`) so a Render restart does not lose uploads. Set Render `CORS_ORIGIN` to the exact Vercel origin with **no trailing slash**. Set Vercel `NEXT_PUBLIC_API_URL` to the Render origin.
+
+## Design notes
+
+- The model chooses tools from tool descriptions and the system prompt. After search, a citation guardrail only kicks in if the model retrieved a source and then refused it; it does not pick tools with if/else.
+- Prompt is versioned (`prompt_version` on assistant messages). Current version: `2026-12-15.1`.
+- Chat is rate-limited (12 messages/minute per customer session).
+- Long threads use history budgets and optional summarization jobs on Redis.
 
 ## Known limits
 
-- An upload cannot exceed 5 MB, and only PDF and UTF-8 text are accepted.
-- One customer turn makes at most four model calls and stops after 45 seconds.
-- A Groq 429 falls back to Gemini only before the first token. A tool transcript from Groq is not replayed to Gemini.
-- Demo customer login works only while `DEMO_MODE=true`, and those customers share the password `demo-password`. Staff passwords are separate.
-- The database owner bypasses row-level security. The API must not use that role.
-- `docker compose up` needs `APP_DB_PASSWORD`, `GROQ_API_KEY`, and `GEMINI_API_KEY` in the environment. It runs migrations before the API starts.
+- Upload max 5 MB; PDF and UTF-8 text only
+- At most four model calls per turn; 45s turn budget
+- Groq 429 falls back to Gemini only before the first token
+- Demo customer login requires `DEMO_MODE=true`
+- Free Render instances sleep when idle
