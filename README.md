@@ -57,20 +57,183 @@ pnpm --filter @support-agent/web dev
 
 The worker must be running before you upload a document. Ingest jobs are queued in Redis and will not be processed otherwise.
 
-Create an organization from http://localhost:3000/organizations/new, or with `POST /v1/orgs` (see [docs/api.md](docs/api.md)). Creating an organization also creates a knowledge base named "Help center". Upload a file from `samples/`, wait until its status is `ready`, then open the storefront chat. Name the organizations **Aegis Shield** and **Nova Care** if you want the seed commands below to find them.
+Full request and response bodies are in [docs/api.md](docs/api.md). The live schema is at http://127.0.0.1:3001/docs. The calls below are the path from an empty database to a customer chat.
 
-## Sample documents and mock customers
+## Endpoint flow
 
-`samples/aegis-shield/` is a security-policy knowledge base. `samples/nova-care/` is a clinic and patient-portal knowledge base. Upload each folder into its own organization.
+One `POST /v1/orgs` creates the organization, its first admin, a widget key, an identity secret, and a knowledge base named "Help center". There is no separate admin endpoint. The slug is taken from the company name: "Agentik" becomes `agentik`, "Nova Care" becomes `nova-care`, "Aegis Shield" becomes `aegis-shield`.
 
-After those organizations exist, these commands add mock customers, orders, tickets, and a short conversation:
+Set `DEMO_MODE=true` in `.env.local` and restart the API before the demo customer routes. Those routes are not registered when demo mode is off.
 
-```bash
-pnpm seed:aegis
-pnpm seed:nova-care
+### 1. Create the organization and admin
+
+```http
+POST /v1/orgs
+x-platform-key: <PLATFORM_API_KEY>
+content-type: application/json
+
+{
+  "name": "Nova Care",
+  "adminEmail": "admin@nova.example",
+  "adminPassword": "choose-a-long-password"
+}
 ```
 
-`pnpm db:seed` loads the demo catalog. That catalog is empty until you add stores in `apps/api/src/db/demo-catalog.ts`.
+`201` returns `org` (`id`, `slug`, `name`), `admin` (`id`, `email`, `role: "admin"`), `widgetKey`, and `identitySecret`. Keep the widget key for the customer chat.
+
+The same call works from http://localhost:3000/organizations/new.
+
+### 2. Log in as that admin
+
+```http
+POST /v1/auth/login
+content-type: application/json
+
+{
+  "orgSlug": "nova-care",
+  "email": "admin@nova.example",
+  "password": "choose-a-long-password"
+}
+```
+
+`200` returns `token` and `user` (`id`, `orgId`, `orgSlug`, `email`, `role`). Send that token as `Authorization: Bearer <token>` on every staff call below. `GET /v1/auth/me` returns the same user.
+
+### 3. Add dummy customers
+
+Named customers with no orders are already listed for two slugs: `agentik` (`arjun@agentik.com`, `neha@agentik.com`, `kiran@agentik.com`) and `nova-care` (`priya@novacare.test`, `rahul@novacare.test`, `sana@novacare.test`). Create the organization with that name first, then either call:
+
+```http
+POST /v1/demo/customers
+authorization: Bearer <staff token>
+```
+
+or, from the repo root:
+
+```bash
+pnpm seed:customers --org nova-care
+```
+
+The response is `{ slug, created, skipped, customers, orders }`. People who already exist are skipped. These catalog records have no orders, so `orders` is `0`. Any other slug returns an error that no demo customers are configured.
+
+To also add orders, tickets, and a short conversation, create the organization, then run the matching script:
+
+```bash
+pnpm seed:nova-care
+pnpm seed:aegis
+```
+
+`seed:nova-care` looks for slug `nova-care`. `seed:aegis` looks for slug `aegis-shield` (company name "Aegis Shield"). Example rows: Priya Nair with orders `NVC-1041` and `NVC-1058`, Arjun Rao with orders `AEG-1041` and `AEG-1058`.
+
+`pnpm db:seed` loads `demoOrgs` in `apps/api/src/db/demo-catalog.ts`. That list is empty, so the command creates nothing until you add stores there.
+
+### 4. Upload the sample documents
+
+`samples/aegis-shield/` is the security-policy set. `samples/nova-care/` is the clinic and patient-portal set. Upload each folder into its own organization.
+
+```http
+GET /v1/knowledge-bases
+authorization: Bearer <staff token>
+```
+
+Use the returned `id` as `kbId`:
+
+```bash
+curl -s -X POST \
+  -H "authorization: Bearer $TOKEN" \
+  -F "file=@samples/nova-care/clinical-triage-and-telehealth.pdf" \
+  http://127.0.0.1:3001/v1/knowledge-bases/$KB_ID/documents
+```
+
+`202` returns `{ id, filename, status: "pending" }`. Poll until `status` is `ready`:
+
+```http
+GET /v1/knowledge-bases/<kbId>/documents
+authorization: Bearer <staff token>
+```
+
+### 5. Open a customer chat
+
+A guest session needs only the widget key from step 1:
+
+```http
+POST /v1/chat/session
+content-type: application/json
+
+{ "widgetKey": "<widgetKey>" }
+```
+
+`200` returns `token` and `customer` (`id`, `guest: true`, `email: null`). A guest can ask policy questions. Order, ticket, and account tools ask them to sign in.
+
+With `DEMO_MODE=true`, a seeded customer logs in with the shared demo password `demo-password`:
+
+```http
+POST /v1/auth/customer-login
+content-type: application/json
+
+{
+  "orgSlug": "nova-care",
+  "email": "priya@novacare.test",
+  "password": "demo-password"
+}
+```
+
+`200` returns a customer `token`, `orgSlug`, `orgName`, and `customer` (`name`, `email`).
+
+Or sign the email and open a session with the widget key:
+
+```http
+POST /v1/demo/sign
+content-type: application/json
+
+{ "orgSlug": "nova-care", "email": "priya@novacare.test" }
+```
+
+```http
+POST /v1/chat/session
+content-type: application/json
+
+{ "widgetKey": "<widgetKey>", "email": "priya@novacare.test", "signature": "<signature>" }
+```
+
+Then, with the customer token:
+
+```http
+POST /v1/conversations
+authorization: Bearer <customer token>
+```
+
+`201` returns `{ id, status: "open" }`.
+
+```http
+POST /v1/conversations/<id>/messages
+authorization: Bearer <customer token>
+content-type: application/json
+
+{ "clientMessageId": "msg-1001", "content": "Where do I reschedule an appointment?" }
+```
+
+The reply is a stream of `tool_start`, `tool_end`, `token`, `citations`, and `done` events. `done` carries `answer`, `sources`, `orders`, `tickets`, and `tools`. `GET /v1/conversations` lists that customer's threads.
+
+### 6. Staff follow-up
+
+The same staff token from step 2 sees only this organization's rows:
+
+```http
+GET /v1/tickets
+GET /v1/escalations
+GET /v1/escalations/<escalationId>
+```
+
+An admin replies, then closes the handoff and returns the conversation to the assistant:
+
+```http
+POST /v1/escalations/<escalationId>/reply
+{ "content": "A specialist will join this chat shortly." }
+
+POST /v1/escalations/<escalationId>/resolve
+```
+
+The reply is `{ seq, role: "human-agent", content }`. Resolve returns `{ id, conversationId, status: "closed" }`.
 
 ## Tests
 
