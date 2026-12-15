@@ -18,6 +18,8 @@
     "seed:nova-care": "pnpm --filter @support-agent/api seed:nova-care",
     "eval:answer": "pnpm --filter @support-agent/api eval:answer",
     "eval:rag": "ln -sfn ../../apps/api/node_modules evals/rag/node_modules && pnpm --filter @support-agent/api exec tsx ../../evals/rag/src/run.ts",
+    "eval:e2e": "ln -sfn ../../apps/api/node_modules evals/e2e/node_modules && pnpm --filter @support-agent/api exec tsx ../../evals/e2e/src/run.ts --",
+    "eval:e2e:regrade": "ln -sfn ../../apps/api/node_modules evals/e2e/node_modules && pnpm --filter @support-agent/api exec tsx ../../evals/e2e/src/regrade.ts",
     "verify:llm": "pnpm --filter @support-agent/api verify:llm",
     "verify:tenant": "pnpm --filter @support-agent/api verify:tenant",
     "verify:auth": "pnpm --filter @support-agent/api verify:auth",

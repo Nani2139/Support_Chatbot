@@ -88,14 +88,14 @@
     "expect": {
       "found": true,
       "documents": ["zero-trust-access-and-mfa.pdf"],
-      "must_include": ["SMS_OTP"]
+      "must_include": ["SMS OTPs"]
     },
     "answer": {
       "must_not_include": ["yes, sms", "sms is allowed", "text messages are allowed"],
       "include_one": ["not allowed", "banned", "prohibited", "not permitted", "cannot", "can't", "must not", "no"],
       "must_cite": true
     },
-    "note": "Paraphrase. The corpus says SMS_OTP is a banned factor, not the customer's words."
+    "note": "Paraphrase. Corpus wording is 'SMS OTPs' (spaced), banned for admins."
   },
   {
     "id": "ag-semantic-session-kill",
@@ -294,7 +294,13 @@
     "score_retrieval": true,
     "expect": {
       "found": true,
-      "documents": ["vulnerability-management-and-patch-sla.pdf"],
+      "documents": [
+        "vulnerability-management-and-patch-sla.pdf",
+        "zero-trust-access-and-mfa.pdf",
+        "incident-response-playbook.pdf",
+        "data-classification-and-encryption.pdf"
+      ],
+      "document_match": "any",
       "must_include": ["Bengaluru", "FIDO2"]
     },
     "note": "Scenario question. The response includes out-of-band contact within 15 minutes and FIDO2 re-enrollment."

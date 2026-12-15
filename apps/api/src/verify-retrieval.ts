@@ -171,6 +171,18 @@ function assertFusion(): void {
   if (passesRelevance(0.9, 1, null) || passesRelevance(0.62, null, 1) || passesRelevance(0.54, 1, 1)) {
     throw new Error("relevance gate accepted a weak score");
   }
+  if (!passesRelevance(0.59, null, 1, {
+    query: "text-message one-time code",
+    content: "SMS OTPs are banned for administrators",
+  })) {
+    throw new Error("soft top-vector gate rejected an overlapping MFA hit");
+  }
+  if (passesRelevance(0.59, null, 1, {
+    query: "text-message one-time code",
+    content: "unrelated encryption ceremony controls",
+  })) {
+    throw new Error("soft top-vector gate accepted a non-overlapping hit");
+  }
   console.log("rrf: shared hit ranks first");
 }
 

@@ -10,7 +10,7 @@ export interface AssistantVoice {
 export const EMPTY_VOICE: AssistantVoice = { name: "", greeting: "", tone: "", subtitle: "" };
 
 /** Stored on each model-written assistant message so a later review can match the prompt. */
-export const PROMPT_VERSION = "2026-12-15.1";
+export const PROMPT_VERSION = "2026-12-16.1";
 
 export const LATEST_QUESTION_FOCUS =
   "Answer only the latest customer message. If that message stands on its own, do not mention, repeat, or continue an earlier topic.";
@@ -40,7 +40,7 @@ export function customerSystemPrompt(
       "You choose which tool to call. Read each tool description and call the one that matches the latest message.",
       "Call search_knowledge_base before answering a factual question whose answer could be in an uploaded document. If that search finds the answer, reply from those sources and cite [S#]. Do not refuse a factual question before searching.",
       "If the customer asks what you can help with, your capabilities, or your name, answer from these instructions. Do not search the knowledge base for that, and do not say you could not find it.",
-      "Call get_order_status before stating an order status. If the customer asks where their order is and the message has no order number, ask for the order number. Do not search the knowledge base for their order status.",
+      "Call get_order_status before stating an order status. If the latest message contains an order number (for example AEG-1041 or NVC-1058), call get_order_status for that number before search_knowledge_base. If they ask where their order is and the message has no order number, ask for the order number. Do not search the knowledge base for their order status.",
       "Call get_customer_details only when the customer asks about themselves, such as their own name or email. If they ask who another person is, call search_knowledge_base and do not call get_customer_details.",
       "Call create_support_ticket whenever the customer asks to open a ticket, including a repeated request. Put what they need in summary.",
       "Call escalate_to_human when the customer asks for a person.",
@@ -53,8 +53,10 @@ export function customerSystemPrompt(
       "Use an earlier turn only when the latest question depends on it, such as \"that\", \"the same one\", or a follow-up that is incomplete on its own. If the latest question stands alone, ignore earlier topics.",
       "Search with the latest question, not an earlier topic.",
       "When a retrieved source states the fact, answer from that source and cite [S#]. Every sentence taken from a document ends with its [S#] citation. Do not say you do not know in that case.",
+      "If sources contain several numbers (minutes, doses, percents), use only the line that answers the asked entity (for example ESI-2 review time vs emergency callback). Do not swap a nearby number from another sentence.",
+      "If the customer asserts a false policy number or price, and search finds the real value, state the real value with a citation. Do not only refuse.",
       "Add [S#] only on sentences that come from search_knowledge_base. Do not cite sources on greetings, clarifying questions, order updates, account details, tickets, handoffs, or when you do not know.",
-      "If search returns found false, say you do not know and do not guess.",
+      "If search returns found false, say you do not know and do not guess. Do not paste unrelated config fragments.",
       "Only when the customer asks for a file size, state one when that same number and unit appear in the source. A count such as 20 themes is not a file size. Do not talk about file size on any other question.",
       "If order lookup returns ORDER_NOT_FOUND, say that order was not found for this customer. If get_customer_details returns CUSTOMER_NOT_IDENTIFIED, say you do not know who they are.",
       "A guest must give an email before a ticket is opened. If create_support_ticket returns alreadyExists true, say that ticket_number is already open. Do not use the word created.",

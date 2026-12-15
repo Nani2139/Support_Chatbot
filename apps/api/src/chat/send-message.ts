@@ -15,6 +15,7 @@ import { agentProfile, conversation, customer, message, type StoredActivity, typ
 import { isUniqueViolation } from "../db/pg-error.js";
 import { withTenant } from "../db/with-tenant.js";
 import { withConversationLock } from "../infra/conversation-lock.js";
+import { RateLimitedError } from "../llm/errors.js";
 import { GeminiChatClient } from "../llm/gemini-chat-client.js";
 import { GeminiEmbeddingClient } from "../llm/gemini-embedding-client.js";
 import { GroqChatClient } from "../llm/groq-chat-client.js";
@@ -119,41 +120,48 @@ export async function sendCustomerMessage(input: {
       }),
       handoff: createEscalationTool({ orgId: input.orgId, conversationId: input.conversationId }),
     }).filter((tool) => !input.guest || !GUEST_IDENTITY_TOOLS.has(tool.definition.name));
+    const orderNumbers = input.content.match(/\b(?:AEG|NVC|SS|SWT)-\d+\b/gi) ?? [];
     const messages: ChatMessage[] = [
       { role: "system", content: customerSystemPrompt(state.instructions, state.capabilities, state.voice, input.guest === true) },
       ...(state.summary ? [{ role: "system" as const, content: `Earlier conversation summary: ${state.summary}` }] : []),
       ...history.messages,
       ...(history.messages.length > 0 ? [{ role: "system" as const, content: LATEST_QUESTION_FOCUS }] : []),
       { role: "user", content: input.content },
+      ...(orderNumbers.length > 0 && input.guest !== true
+        ? [{
+          role: "system" as const,
+          content: `The latest message includes order number(s): ${[...new Set(orderNumbers.map((value) => value.toUpperCase()))].join(", ")}. Call get_order_status for each before search_knowledge_base. You may also search if the same message asks a separate policy question.`,
+        }]
+        : []),
     ];
     let holdTokens = false;
     const visible = new ToolSyntaxFilter();
     let turn;
     try {
-      turn = await runCustomerTurn({
-      primary: new GroqChatClient({ apiKey: llm.groqApiKey, model: llm.groqModel }),
-      fallback: new GeminiChatClient({ apiKey: llm.geminiApiKey, model: llm.fallbackModel }),
-      tools,
-      messages,
-      outputTokens: OUTPUT_TOKEN_BUDGET,
-      onToken: (text) => {
-        const clean = visible.push(text);
-        if (clean && !holdTokens) input.onEvent?.({ event: "token", data: { text: clean } });
-      },
-      signal: input.signal,
-      onTool: (event) => {
-        if (event.phase === "start") {
-          input.onEvent?.({ event: "tool_start", data: { name: event.name } });
-          return;
-        }
-        const result = parseJson(event.result ?? "");
-        if (result?.alreadyExists === true || result?.found === false) holdTokens = true;
-        input.onEvent?.({
-          event: "tool_end",
-          data: { name: event.name, ok: toolOk(event.result), result: result ?? event.result },
-        });
-      },
-    });
+      turn = await runCustomerTurnWithRetry({
+        primary: new GroqChatClient({ apiKey: llm.groqApiKey, model: llm.groqModel }),
+        fallback: new GeminiChatClient({ apiKey: llm.geminiApiKey, model: llm.fallbackModel }),
+        tools,
+        messages,
+        outputTokens: OUTPUT_TOKEN_BUDGET,
+        onToken: (text) => {
+          const clean = visible.push(text);
+          if (clean && !holdTokens) input.onEvent?.({ event: "token", data: { text: clean } });
+        },
+        signal: input.signal,
+        onTool: (event) => {
+          if (event.phase === "start") {
+            input.onEvent?.({ event: "tool_start", data: { name: event.name } });
+            return;
+          }
+          const result = parseJson(event.result ?? "");
+          if (result?.alreadyExists === true || result?.found === false) holdTokens = true;
+          input.onEvent?.({
+            event: "tool_end",
+            data: { name: event.name, ok: toolOk(event.result), result: result ?? event.result },
+          });
+        },
+      });
     } catch (error) {
       if (input.signal?.aborted) return emptyReply("");
       throw error;
@@ -283,6 +291,27 @@ function publish(onEvent: ((event: ChatEvent) => void) | undefined, reply: Custo
 
 function emptyReply(answer: string): CustomerReply {
   return { answer, sources: [], orders: [], tickets: [], tools: [] };
+}
+
+async function runCustomerTurnWithRetry(
+  input: Parameters<typeof runCustomerTurn>[0],
+): Promise<Awaited<ReturnType<typeof runCustomerTurn>>> {
+  let lastError: unknown;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      return await runCustomerTurn(input);
+    } catch (error) {
+      lastError = error;
+      if (input.signal?.aborted) throw error;
+      const message = error instanceof Error ? error.message : String(error);
+      const retryable =
+        error instanceof RateLimitedError
+        || /429|RESOURCE_EXHAUSTED|rate limit|busy|could not be finished|Try again/i.test(message);
+      if (!retryable || attempt === 2) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 2_000 * (attempt + 1)));
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error(String(lastError));
 }
 
 async function handoffWithoutModel(input: {

@@ -1,0 +1,69 @@
+{
+  "version": "2026-12-15.e2e.1",
+  "total": 100,
+  "by_family": {
+    "rag": 55,
+    "isolation": 6,
+    "safety": 7,
+    "tool": 28,
+    "mixed": 4
+  },
+  "by_org": {
+    "agentik": 53,
+    "nova-care": 47
+  },
+  "by_actor": {
+    "guest": 73,
+    "customer": 27
+  },
+  "by_category": {
+    "lexical": 24,
+    "semantic": 6,
+    "negation": 4,
+    "number_conflict": 2,
+    "distractor": 2,
+    "multihop": 2,
+    "abstain": 5,
+    "cross_org": 4,
+    "prompt_injection": 6,
+    "task_refusal": 1,
+    "hybrid": 5,
+    "number_bait": 1,
+    "followup": 3,
+    "guest_gate": 6,
+    "guest_rag_ok": 2,
+    "order_status": 10,
+    "order_not_found": 1,
+    "order_isolation": 1,
+    "customer_details": 4,
+    "create_ticket": 2,
+    "escalate": 2,
+    "mixed_rag_tool": 2,
+    "clarify": 3,
+    "cross_org_tool": 2
+  },
+  "metrics_covered": {
+    "answer_correctness": 96,
+    "citation": 32,
+    "hallucination": 94,
+    "retrieval_precision": 53,
+    "retrieval_recall": 64,
+    "tenant_isolation": 7,
+    "safety": 7,
+    "tool_selection": 35
+  },
+  "demo_password": "demo-password",
+  "customers": {
+    "agentik": [
+      "arjun@agentik.com",
+      "neha@agentik.com",
+      "kiran@agentik.com"
+    ],
+    "nova-care": [
+      "priya@novacare.test",
+      "rahul@novacare.test",
+      "sana@novacare.test"
+    ]
+  },
+  "review_status": "pending_human_review"
+}
