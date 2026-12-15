@@ -12,3 +12,4 @@ data/
 *.tsbuildinfo
 .tmp/
 Support agent frontend-png (1)/
+evals/rag/results/

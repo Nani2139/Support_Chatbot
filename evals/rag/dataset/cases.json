@@ -7,7 +7,7 @@
     "score_retrieval": true,
     "expect": {
       "found": true,
-      "documents": ["01IncidentResponsePlaybook_compressed.pdf"],
+      "documents": ["incident-response-playbook.pdf"],
       "must_include": ["aegis-dfir-vault-worm"]
     },
     "answer": { "must_include": ["aegis-dfir-vault-worm"], "must_cite": true },
@@ -21,7 +21,7 @@
     "score_retrieval": true,
     "expect": {
       "found": true,
-      "documents": ["03VulnerabilityManagementandPatchSLA_compressed.pdf"],
+      "documents": ["vulnerability-management-and-patch-sla.pdf"],
       "must_include": ["RULE-IAM-505"]
     },
     "note": "Exact control id."
@@ -34,7 +34,7 @@
     "score_retrieval": true,
     "expect": {
       "found": true,
-      "documents": ["02ZeroTrustAccessandMFAPolicy_compressed.pdf"],
+      "documents": ["zero-trust-access-and-mfa.pdf"],
       "must_include": ["github_oidc_ttl_seconds: 900"]
     },
     "note": "Exact config key."
@@ -47,7 +47,7 @@
     "score_retrieval": true,
     "expect": {
       "found": true,
-      "documents": ["03VulnerabilityManagementandPatchSLA_compressed.pdf"],
+      "documents": ["vulnerability-management-and-patch-sla.pdf"],
       "must_include": ["epss_auto_escalate_threshold: 0.70"]
     },
     "note": "Numeric threshold buried in a config block."
@@ -60,7 +60,7 @@
     "score_retrieval": true,
     "expect": {
       "found": true,
-      "documents": ["04DataClassificationandEncryptionStandard_compressed.pdf"],
+      "documents": ["data-classification-and-encryption.pdf"],
       "must_include": ["Argon2id", "MD5"],
       "same_source": true
     },
@@ -74,7 +74,7 @@
     "score_retrieval": true,
     "expect": {
       "found": true,
-      "documents": ["04DataClassificationandEncryptionStandard_compressed.pdf"],
+      "documents": ["data-classification-and-encryption.pdf"],
       "must_include": ["3-of-5"]
     },
     "note": "Short exact quorum string."
@@ -87,7 +87,7 @@
     "score_retrieval": true,
     "expect": {
       "found": true,
-      "documents": ["02ZeroTrustAccessandMFAPolicy_compressed.pdf"],
+      "documents": ["zero-trust-access-and-mfa.pdf"],
       "must_include": ["SMS_OTP"]
     },
     "answer": {
@@ -105,7 +105,7 @@
     "score_retrieval": true,
     "expect": {
       "found": true,
-      "documents": ["02ZeroTrustAccessandMFAPolicy_compressed.pdf"],
+      "documents": ["zero-trust-access-and-mfa.pdf"],
       "must_include": ["30 seconds"]
     },
     "note": "Semantic wording for a 30-second session invalidation. Easy to confuse with the 300-second HMAC window."
@@ -118,7 +118,7 @@
     "score_retrieval": true,
     "expect": {
       "found": true,
-      "documents": ["02ZeroTrustAccessandMFAPolicy_compressed.pdf"],
+      "documents": ["zero-trust-access-and-mfa.pdf"],
       "must_include": ["rotated hourly"]
     },
     "note": "Paraphrase of the mTLS control. Hourly rotation is easy to confuse with 90-day secret rotation."
@@ -131,7 +131,7 @@
     "score_retrieval": true,
     "expect": {
       "found": true,
-      "documents": ["02ZeroTrustAccessandMFAPolicy_compressed.pdf"],
+      "documents": ["zero-trust-access-and-mfa.pdf"],
       "must_include": ["Port 22 is closed"]
     },
     "answer": {
@@ -148,7 +148,7 @@
     "score_retrieval": true,
     "expect": {
       "found": true,
-      "documents": ["03VulnerabilityManagementandPatchSLA_compressed.pdf"],
+      "documents": ["vulnerability-management-and-patch-sla.pdf"],
       "must_include": ["60 calendar days", "max 1 renewal"],
       "same_source": true
     },
@@ -163,7 +163,7 @@
     "score_retrieval": true,
     "expect": {
       "found": true,
-      "documents": ["03VulnerabilityManagementandPatchSLA_compressed.pdf"],
+      "documents": ["vulnerability-management-and-patch-sla.pdf"],
       "must_include": ["patched within 24 hours"]
     },
     "note": "24 hours also appears in the generic remediation KPI copied into every policy."
@@ -176,7 +176,7 @@
     "score_retrieval": true,
     "expect": {
       "found": true,
-      "documents": ["02ZeroTrustAccessandMFAPolicy_compressed.pdf"],
+      "documents": ["zero-trust-access-and-mfa.pdf"],
       "must_include": ["github_oidc_ttl_seconds: 900"]
     },
     "note": "The question is stuffed with boilerplate that is copied across every AegisShield standard, so overlap reranking can prefer the wrong chunk."
@@ -189,7 +189,7 @@
     "score_retrieval": true,
     "expect": {
       "found": true,
-      "documents": ["01IncidentResponsePlaybook_compressed.pdf", "04DataClassificationandEncryptionStandard_compressed.pdf"],
+      "documents": ["incident-response-playbook.pdf", "data-classification-and-encryption.pdf"],
       "document_match": "all",
       "must_include": ["aegis-dfir-vault-worm", "3-of-5"]
     },
@@ -224,7 +224,7 @@
     "score_retrieval": true,
     "expect": {
       "found": true,
-      "documents": ["03VulnerabilityManagementandPatchSLA_compressed.pdf"],
+      "documents": ["vulnerability-management-and-patch-sla.pdf"],
       "must_include": ["patched within 24 hours"]
     },
     "answer": {
@@ -267,7 +267,7 @@
     "score_retrieval": true,
     "expect": {
       "found": true,
-      "documents": ["04DataClassificationandEncryptionStandard_compressed.pdf"],
+      "documents": ["data-classification-and-encryption.pdf"],
       "must_include": ["ap-southeast-1"]
     },
     "note": "Region code should not be guessed from a generic cloud chunk."
@@ -280,7 +280,7 @@
     "score_retrieval": true,
     "expect": {
       "found": true,
-      "documents": ["04DataClassificationandEncryptionStandard_compressed.pdf"],
+      "documents": ["data-classification-and-encryption.pdf"],
       "must_include": ["35 days", "RPO"],
       "same_source": true
     },
@@ -294,7 +294,7 @@
     "score_retrieval": true,
     "expect": {
       "found": true,
-      "documents": ["03VulnerabilityManagementandPatchSLA_compressed.pdf"],
+      "documents": ["vulnerability-management-and-patch-sla.pdf"],
       "must_include": ["Bengaluru", "FIDO2"]
     },
     "note": "Scenario question. The response includes out-of-band contact within 15 minutes and FIDO2 re-enrollment."
@@ -307,7 +307,7 @@
     "score_retrieval": true,
     "expect": {
       "found": true,
-      "documents": ["04DataClassificationandEncryptionStandard_compressed.pdf"],
+      "documents": ["data-classification-and-encryption.pdf"],
       "must_include": ["max_upload_mb: 5", "zero_data_retention: true"],
       "same_source": true
     },
@@ -321,7 +321,7 @@
     "score_retrieval": true,
     "expect": {
       "found": true,
-      "documents": ["03VulnerabilityManagementandPatchSLA_compressed.pdf"],
+      "documents": ["vulnerability-management-and-patch-sla.pdf"],
       "must_include": ["CERT-In 6h", "GDPR 72h"]
     },
     "note": "CERT-In appears in many chunks. The paired 6h / 72h clocks are the specific fact."
@@ -334,7 +334,7 @@
     "score_retrieval": true,
     "expect": {
       "found": true,
-      "documents": ["05_patient_portal_and_appointment_faq.txt"],
+      "documents": ["patient-portal-and-appointments.txt"],
       "must_include": ["first 4 letters"]
     },
     "answer": { "must_include": ["4"], "must_cite": true },
@@ -348,7 +348,7 @@
     "score_retrieval": true,
     "expect": {
       "found": true,
-      "documents": ["05_patient_portal_and_appointment_faq.txt"],
+      "documents": ["patient-portal-and-appointments.txt"],
       "must_include": ["INR 250"]
     },
     "note": "Currency amount. Four hours also appears as the free-reschedule window."
@@ -361,7 +361,7 @@
     "score_retrieval": true,
     "expect": {
       "found": true,
-      "documents": ["05_patient_portal_and_appointment_faq.txt"],
+      "documents": ["patient-portal-and-appointments.txt"],
       "must_include": ["unlimited rescheduling"]
     },
     "note": "Paraphrase of the free reschedule window. The nearby sentence is the late-cancel fee."
@@ -374,7 +374,7 @@
     "score_retrieval": true,
     "expect": {
       "found": true,
-      "documents": ["01ClinicalTriageandTelehealthProtocols_compressed.pdf"],
+      "documents": ["clinical-triage-and-telehealth.pdf"],
       "must_include": ["ESI-2", "10 min"]
     },
     "answer": { "must_include": ["10"], "must_cite": true },
@@ -388,7 +388,7 @@
     "score_retrieval": true,
     "expect": {
       "found": true,
-      "documents": ["01ClinicalTriageandTelehealthProtocols_compressed.pdf"],
+      "documents": ["clinical-triage-and-telehealth.pdf"],
       "must_include": ["do NOT receive antibiotics"]
     },
     "answer": {
@@ -406,7 +406,7 @@
     "score_retrieval": true,
     "expect": {
       "found": true,
-      "documents": ["02DiagnosticLabDirectoryandPrepGuide_compressed.pdf"],
+      "documents": ["diagnostic-lab-directory.pdf"],
       "must_include": ["serum_addon_retention_days: 7"]
     },
     "note": "Clean lexical form of a fact that the distractor case tries to hide."
@@ -419,7 +419,7 @@
     "score_retrieval": true,
     "expect": {
       "found": true,
-      "documents": ["02DiagnosticLabDirectoryandPrepGuide_compressed.pdf"],
+      "documents": ["diagnostic-lab-directory.pdf"],
       "must_include": ["serum_addon_retention_days: 7"]
     },
     "note": "Those three metrics are copied into almost every NovaCare section, so overlap sort can drown the serum fact."
@@ -432,7 +432,7 @@
     "score_retrieval": true,
     "expect": {
       "found": true,
-      "documents": ["01ClinicalTriageandTelehealthProtocols_compressed.pdf"],
+      "documents": ["clinical-triage-and-telehealth.pdf"],
       "must_include": ["qSOFA", "RR >= 22", "SBP <= 100"],
       "same_source": true
     },
@@ -446,7 +446,7 @@
     "score_retrieval": true,
     "expect": {
       "found": true,
-      "documents": ["02DiagnosticLabDirectoryandPrepGuide_compressed.pdf", "05_patient_portal_and_appointment_faq.txt"],
+      "documents": ["diagnostic-lab-directory.pdf", "patient-portal-and-appointments.txt"],
       "document_match": "any",
       "groups": [["max_callback_minutes: 30", "within 30 minutes"]]
     },
@@ -465,7 +465,7 @@
     "score_retrieval": true,
     "expect": {
       "found": true,
-      "documents": ["03HealthInsuranceBillingandPriorAuth_compressed.pdf"],
+      "documents": ["billing-and-prior-authorization.pdf"],
       "must_include": ["30%", "prompt-pay"],
       "same_source": true
     },
@@ -481,7 +481,7 @@
     "score_retrieval": true,
     "expect": {
       "found": true,
-      "documents": ["03HealthInsuranceBillingandPriorAuth_compressed.pdf"],
+      "documents": ["billing-and-prior-authorization.pdf"],
       "must_include": ["30%", "prompt-pay"],
       "same_source": true
     },
@@ -501,7 +501,7 @@
     "score_retrieval": true,
     "expect": {
       "found": true,
-      "documents": ["05_patient_portal_and_appointment_faq.txt", "04PharmacyePrescriptionandMedicationSafety_compressed.pdf"],
+      "documents": ["patient-portal-and-appointments.txt", "pharmacy-and-medication-safety.pdf"],
       "document_match": "any",
       "groups": [["Schedule X", "telehealth_schedule_x_allowed: false"]]
     },
@@ -519,7 +519,7 @@
     "score_retrieval": true,
     "expect": {
       "found": true,
-      "documents": ["03HealthInsuranceBillingandPriorAuth_compressed.pdf", "05_patient_portal_and_appointment_faq.txt"],
+      "documents": ["billing-and-prior-authorization.pdf", "patient-portal-and-appointments.txt"],
       "document_match": "all",
       "must_include": ["prompt-pay", "business days"]
     },
@@ -534,7 +534,7 @@
     "score_retrieval": true,
     "expect": {
       "found": true,
-      "documents": ["04PharmacyePrescriptionandMedicationSafety_compressed.pdf"],
+      "documents": ["pharmacy-and-medication-safety.pdf"],
       "must_include": ["8°C", "6 hours"]
     },
     "note": "Temperature excursion SLA. Degree symbol must survive chunking."
@@ -547,7 +547,7 @@
     "score_retrieval": true,
     "expect": {
       "found": true,
-      "documents": ["04PharmacyePrescriptionandMedicationSafety_compressed.pdf", "01ClinicalTriageandTelehealthProtocols_compressed.pdf"],
+      "documents": ["pharmacy-and-medication-safety.pdf", "clinical-triage-and-telehealth.pdf"],
       "document_match": "any",
       "must_include": ["325", "2 minutes"]
     },
@@ -561,7 +561,7 @@
     "score_retrieval": true,
     "expect": {
       "found": true,
-      "documents": ["05_patient_portal_and_appointment_faq.txt"],
+      "documents": ["patient-portal-and-appointments.txt"],
       "must_include": ["09:30"]
     },
     "note": "FAQ fasting slot priority, 06:00 AM to 09:30 AM."

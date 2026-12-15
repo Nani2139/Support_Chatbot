@@ -1,17 +1,19 @@
 # RAG evals
 
-Retrieval and answer checks for the Agentik and Nova Care corpora already indexed in the local database. This folder does not ingest documents and does not change the agent.
+Retrieval and answer checks for the sample documents in `samples/aegis-shield` and `samples/nova-care`. This folder does not ingest documents. Upload those files into the matching organizations first. The dataset expects the filenames in `dataset/cases.json`.
 
 ## What it runs
 
-Four retrieval methods, on the same query embedding:
+The same retrieval functions as the API:
 
-- `vector` — cosine neighbors, similarity gate 0.63, top 3, full chunk
-- `keyword` — Postgres full text, the same keyword gate as production, top 3, full chunk
-- `hybrid` — reciprocal rank fusion, relevance gate, query-overlap reorder, top 3, full chunk
-- `production` — `searchKnowledge`, which is hybrid plus the 400-token excerpt the model actually sees
+- a vector hit passes at similarity 0.63
+- a hit in both the vector and keyword lists passes at 0.55
+- keyword-only hits are dropped
+- at most two chunks per document, five excerpts, inside one token budget
 
-Answer cases paste those production excerpts into one completion with the org system prompt. The answering model is the configured Gemini fallback, because no Groq key is in `.env.local`. The live Gemini tool loop currently errors: the chat client does not return Gemini thought signatures. Pass/fail is a frozen rubric (required spans, forbidden phrases, abstention, citations). A second judge model is not called.
+Answer cases paste those excerpts into one Gemini completion. That model is the fallback used by the product, so the rubric stays comparable across runs. Customer chat in the app uses Groq first. Pass and fail follow the frozen rubric in the dataset: required spans, forbidden phrases, abstention, and citations. `[S1, S2]` counts as a citation when every label was retrieved.
+
+Ten questions in `dataset/holdout.json` are scored and reported separately. Do not change retrieval to chase that split.
 
 ## Run
 
@@ -27,4 +29,4 @@ Retrieval only:
 pnpm eval:rag -- --retrieval-only
 ```
 
-Results land in `evals/rag/results/`.
+Results are written to `evals/rag/results/` and are not committed.
