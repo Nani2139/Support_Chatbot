@@ -9,6 +9,7 @@ interface Ticket {
   id: string;
   ticketNumber: string;
   category: string;
+  summary: string;
   status: string;
   orderNumber: string | null;
 }
@@ -118,6 +119,7 @@ export default function InboxPage() {
           {tickets.map((ticket) => (
             <article key={ticket.id} className="list-card">
               <strong>{ticket.ticketNumber}: {ticket.category}</strong>
+              <span className="hint">{ticket.summary || "No summary yet"}</span>
               <span className="hint">{ticket.orderNumber ? `Order ${ticket.orderNumber}` : "No order linked"}</span>
             </article>
           ))}

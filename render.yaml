@@ -33,4 +33,6 @@ services:
       - key: PLATFORM_API_KEY
         sync: false
       - key: DEMO_MODE
-        value: "false"
+        value: "true"
+      - key: APP_DB_PASSWORD
+        sync: false

@@ -27,6 +27,19 @@ services:
       timeout: 3s
       retries: 10
 
+  migrate:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: ["pnpm", "--filter", "@support-agent/api", "db:migrate"]
+    environment:
+      DATABASE_ADMIN_URL: postgresql://support:support@postgres:5432/support_agent
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Set APP_DB_PASSWORD to at least 16 characters}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
   api:
     build:
       context: .
@@ -38,14 +51,16 @@ services:
       PORT: 3001
       LOG_LEVEL: info
       CORS_ORIGIN: http://localhost:3000
-      DATABASE_URL: postgresql://support_app:support_app@postgres:5432/support_agent
+      DATABASE_URL: postgresql://support_app:${APP_DB_PASSWORD}@postgres:5432/support_agent
       REDIS_URL: redis://redis:6379
       SESSION_SECRET: local-dev-session-secret-change-me
       PLATFORM_API_KEY: local-dev-platform-key
       DEMO_MODE: "true"
+      GROQ_API_KEY: ${GROQ_API_KEY:?Set GROQ_API_KEY}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:?Set GEMINI_API_KEY}
     depends_on:
-      postgres:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
       redis:
         condition: service_healthy
 

@@ -44,7 +44,7 @@ export function createSupportTicketTool(scope: {
       if (args.orderNumber && !orderId) {
         return JSON.stringify({ ok: false, code: "ORDER_NOT_FOUND", retryable: false });
       }
-      return openTicket({ ...scope, category: args.category, orderId, requesterEmail });
+      return openTicket({ ...scope, category: args.category, summary: args.summary, orderId, requesterEmail });
     },
   };
 }
@@ -53,6 +53,7 @@ async function openTicket(input: {
   orgId: string;
   conversationId: string;
   category: string;
+  summary: string;
   orderId: string | null;
   requesterEmail: string | null;
 }): Promise<string> {
@@ -66,6 +67,7 @@ async function openTicket(input: {
           conversationId: input.conversationId,
           ticketNumber,
           category: input.category,
+          summary: input.summary,
           orderId: input.orderId,
           status: "open",
           requesterEmail: input.requesterEmail,
@@ -155,7 +157,7 @@ async function orderIdForCustomer(orgId: string, customerId: string, orderNumber
   return rows[0]?.id ?? null;
 }
 
-function readArgs(argumentsJson: string): { category: string; orderNumber: string; email: string } | null {
+function readArgs(argumentsJson: string): { category: string; summary: string; orderNumber: string; email: string } | null {
   let parsed: unknown;
   try {
     parsed = JSON.parse(argumentsJson);
@@ -166,8 +168,8 @@ function readArgs(argumentsJson: string): { category: string; orderNumber: strin
   const record = parsed as Record<string, unknown>;
   const category = typeof record.category === "string" ? record.category.trim() : "";
   const summary = typeof record.summary === "string" ? record.summary.trim() : "";
-  if (!category || category.length > 80 || !summary) return null;
+  if (!category || category.length > 80 || !summary || summary.length > 500) return null;
   const orderNumber = typeof record.order_number === "string" ? record.order_number.trim() : "";
   const email = typeof record.email === "string" ? record.email.trim().toLowerCase() : "";
-  return { category, orderNumber, email };
+  return { category, summary, orderNumber, email };
 }

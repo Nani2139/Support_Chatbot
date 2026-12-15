@@ -1,9 +1,6 @@
-import { randomUUID } from "node:crypto";
 import { isEmptyCompletion } from "../llm/empty-completion.js";
 import { RateLimitedError } from "../llm/errors.js";
 import type { AssistantMessage, ChatClient, ChatMessage, ChatRequest } from "../llm/types.js";
-import { GET_CUSTOMER_DETAILS } from "../tools/customer-details.js";
-import { SEARCH_KNOWLEDGE_BASE } from "../tools/knowledge-search.js";
 import type { Tool } from "../tools/tool.js";
 import { applyToolResults } from "./apply-tool-results.js";
 import { CitationStream, dropUnknownCitations, hasCitation } from "./citations.js";
@@ -33,9 +30,7 @@ export async function runCustomerTurn(input: {
   const deadline = Date.now() + TURN_DEADLINE_MS;
   let messages = input.messages;
   let streamed = false;
-  const tools = isAssistantMetaQuestion(latestUserText(messages))
-    ? input.tools.filter((tool) => tool.definition.name !== SEARCH_KNOWLEDGE_BASE)
-    : input.tools;
+  const tools = input.tools;
   let nudged = false;
 
   for (let call = 0; call < MAX_MODEL_CALLS; call += 1) {
@@ -69,38 +64,13 @@ export async function runCustomerTurn(input: {
       return finishWithFallback(input, messages, tools, labels);
     }
 
-    const userText = latestUserText(messages);
-    const directed = directDocumentQuestion(assistant, userText, messages, tools);
     if (assistant.toolCalls.length === 0) {
       const answer = dropUnknownCitations(assistant.content?.trim() ?? "", citationLabels(messages));
       if (!answer) throw new Error("Model returned an empty answer");
-      if (directed) {
-        messages = await applyToolResults(messages, directed, tools, input.onTool);
-        continue;
-      }
-      if (
-        call === 0 &&
-        tools.some((tool) => tool.definition.name === SEARCH_KNOWLEDGE_BASE) &&
-        shouldSearchUploadedDocuments(userText, answer)
-      ) {
-        messages = await applyToolResults(
-          messages,
-          {
-            role: "assistant",
-            content: null,
-            toolCalls: [{
-              id: `search-${randomUUID()}`,
-              name: SEARCH_KNOWLEDGE_BASE,
-              argumentsJson: JSON.stringify({ query: userText }),
-            }],
-            continuation: assistant.continuation,
-          },
-          tools,
-          input.onTool,
-        );
-        continue;
-      }
-      const passage = matchingPassage(messages, userText);
+      // Citation guardrail, not tool selection. The model already chose whether to search.
+      // If it retrieved a source and then refused or dodged that source, one follow-up
+      // asks it to answer from the matching passage. This does not add or remove tools.
+      const passage = matchingPassage(messages, latestUserText(messages));
       if (!nudged && call < MAX_MODEL_CALLS - 1 && passage && (refusedDespiteSources(answer) || avoidedTheSource(answer))) {
         nudged = true;
         messages = [
@@ -108,7 +78,7 @@ export async function runCustomerTurn(input: {
           { role: "assistant", content: answer, toolCalls: [] },
           {
             role: "user",
-            content: `The retrieved source answers the latest question. Use this passage and cite [S#]: "${passage}" Do not mention sign-in, file size, the greeting, or a store policy the customer did not ask about.`,
+            content: `The retrieved source answers the latest question. Use this passage and cite [S#]: "${passage}" Do not mention sign-in or a policy the customer did not ask about.`,
           },
         ];
         continue;
@@ -116,7 +86,7 @@ export async function runCustomerTurn(input: {
       return { answer, answeredBy: "primary", transcriptBeforeAnswer: messages };
     }
 
-    messages = await applyToolResults(messages, directed ?? assistant, tools, input.onTool);
+    messages = await applyToolResults(messages, assistant, tools, input.onTool);
   }
 
   throw new Error(`Tool loop exceeded ${MAX_MODEL_CALLS} model calls`);
@@ -128,24 +98,6 @@ function latestUserText(messages: readonly ChatMessage[]): string {
     if (message?.role === "user") return message.content;
   }
   return "";
-}
-
-export function isAssistantMetaQuestion(question: string): boolean {
-  return /\b(capabilit\w*|what can you|what do you (?:do|help)|who are you|your name|what are you|how can you help|what do you offer)\b/i.test(question);
-}
-
-function shouldSearchUploadedDocuments(question: string, answer: string): boolean {
-  if (/\b(write|script|python|scrape|code)\b/i.test(question)) return false;
-  if (isOwnOrderQuestion(question)) return false;
-  if (isAssistantMetaQuestion(question)) return false;
-  const aboutDocuments = /\?|\b(where|what|who|when|which|how|did|does|explain|describe|tell|experience|education|studied|resume|work)\b/i.test(question);
-  const refused = /\b(sorry|not sure|can(?:not|'t|’t)|only help|do not know|don(?:'|’)t know)\b/i.test(answer);
-  return aboutDocuments || refused;
-}
-
-function isOwnOrderQuestion(question: string): boolean {
-  if (/\b(my order|order number|order status)\b/i.test(question)) return true;
-  return /\border\b/i.test(question) && /\b(where|track|tracking|status|shipped|delivery)\b/i.test(question);
 }
 
 function avoidedTheSource(answer: string): boolean {
@@ -163,7 +115,7 @@ function matchingPassage(messages: readonly ChatMessage[], question: string): st
     .map((message) => message.content)
     .join("\n");
   if (!/"found"\s*:\s*true/.test(source)) return null;
-  const stop = new Set(["what", "how", "long", "this", "that", "with", "from", "your", "about", "mentioned", "document", "shopify"]);
+  const stop = new Set(["what", "how", "long", "this", "that", "with", "from", "your", "about", "mentioned", "document"]);
   const terms = question.toLowerCase().split(/[^a-z0-9]+/).filter((term) => term.length > 3 && !stop.has(term));
   const lower = source.toLowerCase();
   const at = terms
@@ -172,41 +124,6 @@ function matchingPassage(messages: readonly ChatMessage[], question: string): st
     .sort((left, right) => right - left)[0];
   if (at === undefined || terms.filter((term) => lower.includes(term)).length < 2) return null;
   return source.slice(Math.max(0, at - 140), at + 220).replace(/\s+/g, " ").trim();
-}
-
-function asksAboutSomeoneElse(question: string): boolean {
-  return /\bwho(?:'s| is| was)\s+(?!me\b|my\b|i\b|this\b|that\b)/i.test(question);
-}
-
-function alreadySearched(messages: readonly ChatMessage[]): boolean {
-  return messages.some((message) =>
-    message.role === "assistant" && message.toolCalls.some((call) => call.name === SEARCH_KNOWLEDGE_BASE),
-  );
-}
-
-function directDocumentQuestion(
-  assistant: AssistantMessage,
-  question: string,
-  messages: readonly ChatMessage[],
-  tools: readonly Tool[],
-): AssistantMessage | null {
-  if (!tools.some((tool) => tool.definition.name === SEARCH_KNOWLEDGE_BASE)) return null;
-  if (alreadySearched(messages) || assistant.toolCalls.some((call) => call.name === SEARCH_KNOWLEDGE_BASE)) return null;
-  if (!asksAboutSomeoneElse(question)) return null;
-  if (!assistant.toolCalls.some((call) => call.name === GET_CUSTOMER_DETAILS) && assistant.toolCalls.length > 0) return null;
-  return {
-    role: "assistant",
-    content: null,
-    toolCalls: [
-      ...assistant.toolCalls.filter((call) => call.name !== GET_CUSTOMER_DETAILS),
-      {
-        id: `search-${randomUUID()}`,
-        name: SEARCH_KNOWLEDGE_BASE,
-        argumentsJson: JSON.stringify({ query: question }),
-      },
-    ],
-    continuation: assistant.continuation,
-  };
 }
 
 async function finishWithFallback(

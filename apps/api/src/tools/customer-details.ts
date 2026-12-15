@@ -9,7 +9,8 @@ export function createCustomerDetailsTool(scope: { orgId: string; customerId: st
   return {
     definition: {
       name: GET_CUSTOMER_DETAILS,
-      description: "Read the name and email of the customer in this chat. Guests are not identified.",
+      description:
+        "Read the name and email of the customer in this chat. Call this only when they ask about themselves. If they ask who someone else is, do not call this. Guests are not identified.",
       strict: true,
       parameters: {
         type: "object",

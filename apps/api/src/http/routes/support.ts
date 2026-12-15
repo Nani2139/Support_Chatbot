@@ -35,6 +35,7 @@ export function registerSupportRoutes(app: FastifyInstance, config: ServerConfig
             ticketNumber: supportTicket.ticketNumber,
             conversationId: supportTicket.conversationId,
             category: supportTicket.category,
+            summary: supportTicket.summary,
             status: supportTicket.status,
             requesterEmail: supportTicket.requesterEmail,
             orderNumber: customerOrder.orderNumber,

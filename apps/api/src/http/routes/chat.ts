@@ -1,4 +1,5 @@
-import type { FastifyInstance } from "fastify";
+import { createHash } from "node:crypto";
+import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { customerPrincipal, requireCustomer } from "../../auth/access.js";
 import { latestAssistantVoice } from "../../auth/accounts.js";
@@ -87,9 +88,16 @@ export function registerChatRoutes(app: FastifyInstance, config: ServerConfig): 
     "/v1/conversations/:conversationId/messages",
     {
       preHandler: requireCustomer(config.SESSION_SECRET),
+      config: {
+        rateLimit: {
+          max: 12,
+          timeWindow: "1 minute",
+          keyGenerator: customerMessageKey,
+        },
+      },
       schema: {
         tags: ["chat"],
-        summary: "Send a customer message and stream the agent reply.",
+        summary: "Send a customer message and stream the agent reply. Limited to 12 messages a minute for each customer.",
         security: [{ bearerAuth: [] }],
         params: jsonSchema(conversationParams),
         body: jsonSchema(messageRequest),
@@ -136,6 +144,13 @@ export function registerChatRoutes(app: FastifyInstance, config: ServerConfig): 
       }
     },
   );
+}
+
+function customerMessageKey(request: FastifyRequest): string {
+  const header = request.headers.authorization;
+  const token = typeof header === "string" && header.startsWith("Bearer ") ? header.slice("Bearer ".length).trim() : "";
+  if (!token) return `customer-message:${request.ip}`;
+  return `customer-message:${createHash("sha256").update(token).digest("hex")}`;
 }
 
 function customerErrorMessage(error: unknown): string {

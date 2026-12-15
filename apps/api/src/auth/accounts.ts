@@ -104,6 +104,7 @@ export async function publicOrganization(slug: string, demo: boolean): Promise<{
   widgetKey: string;
   assistantName: string;
   greeting: string;
+  subtitle: string;
   starters: string[];
   customers: { name: string; email: string }[];
   appearance: StoredAppearance | null;
@@ -121,6 +122,7 @@ export async function publicOrganization(slug: string, demo: boolean): Promise<{
     widgetKey: found.widgetKey,
     assistantName: voice.name,
     greeting: voice.greeting,
+    subtitle: voice.subtitle,
     starters: voice.starters,
     customers: demo ? await listedDemoCustomers(found.id) : [],
     appearance: readAppearance(found.appearance),
@@ -231,6 +233,7 @@ export async function createOrganization(input: {
           instructions: `You are the ${created.name} support agent. Answer from the help documents. Never invent an order status.`,
           assistantName: created.name,
           greeting: `Hi, I can help with questions about ${created.name}.`,
+          subtitle: "",
           tone: "Friendly and brief",
           starters: defaultStarters(created.name),
         });
@@ -352,6 +355,7 @@ export interface AgentProfileView {
   instructions: string;
   name: string;
   greeting: string;
+  subtitle: string;
   tone: string;
   starters: string[];
   capabilities: AgentCapabilities;
@@ -367,6 +371,7 @@ export async function latestAgentProfile(principal: StaffPrincipal): Promise<Age
         instructions: agentProfile.instructions,
         name: agentProfile.assistantName,
         greeting: agentProfile.greeting,
+        subtitle: agentProfile.subtitle,
         tone: agentProfile.tone,
         starters: agentProfile.starters,
         capabilities: agentProfile.capabilities,
@@ -392,6 +397,7 @@ export async function latestAssistantVoice(orgId: string): Promise<AssistantVoic
       .select({
         name: agentProfile.assistantName,
         greeting: agentProfile.greeting,
+        subtitle: agentProfile.subtitle,
         tone: agentProfile.tone,
         starters: agentProfile.starters,
       })
@@ -400,8 +406,8 @@ export async function latestAssistantVoice(orgId: string): Promise<AssistantVoic
       .limit(1),
   );
   const row = rows[0];
-  if (!row) return { name: "", greeting: "", tone: "", starters: [] };
-  return { name: row.name, greeting: row.greeting, tone: row.tone, starters: readStarters(row.starters) };
+  if (!row) return { name: "", greeting: "", subtitle: "", tone: "", starters: [] };
+  return { name: row.name, greeting: row.greeting, subtitle: row.subtitle, tone: row.tone, starters: readStarters(row.starters) };
 }
 
 export async function saveAgentProfile(
@@ -419,6 +425,7 @@ export async function saveAgentProfile(
           capabilities: agentProfile.capabilities,
           name: agentProfile.assistantName,
           greeting: agentProfile.greeting,
+          subtitle: agentProfile.subtitle,
           tone: agentProfile.tone,
           starters: agentProfile.starters,
         })
@@ -436,6 +443,7 @@ export async function saveAgentProfile(
           capabilities: capabilities ?? (previous ? readCapabilities(previous.capabilities) : DEFAULT_CAPABILITIES),
           assistantName: voice?.name ?? previous?.name ?? "",
           greeting: voice?.greeting ?? previous?.greeting ?? "",
+          subtitle: voice?.subtitle ?? previous?.subtitle ?? "",
           tone: voice?.tone ?? previous?.tone ?? "",
           starters: starters ?? (previous ? readStarters(previous.starters) : []),
         })
@@ -445,6 +453,7 @@ export async function saveAgentProfile(
           instructions: agentProfile.instructions,
           name: agentProfile.assistantName,
           greeting: agentProfile.greeting,
+          subtitle: agentProfile.subtitle,
           tone: agentProfile.tone,
           starters: agentProfile.starters,
           capabilities: agentProfile.capabilities,

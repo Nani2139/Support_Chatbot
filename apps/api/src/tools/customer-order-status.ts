@@ -9,7 +9,7 @@ export function createCustomerOrderTool(scope: { orgId: string; customerId: stri
     definition: {
       name: GET_ORDER_STATUS,
       description:
-        "Look up the status of one order that belongs to the current customer. Use this instead of guessing.",
+        "Look up the status of one order that belongs to the current customer. Call this before stating an order status. If the message has no order number, do not call this; ask for the number. Do not use the knowledge-base search for an order status.",
       strict: true,
       parameters: {
         type: "object",

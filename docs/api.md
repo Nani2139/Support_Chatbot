@@ -36,7 +36,7 @@ x-platform-key: local-dev-platform-key
 content-type: application/json
 
 {
-  "name": "Aegis Shield",
+  "name": "Agentik",
   "adminEmail": "admin@aegis.example",
   "adminPassword": "choose-a-long-password"
 }
@@ -46,8 +46,8 @@ content-type: application/json
 {
   "org": {
     "id": "bdf1242f-0f10-480e-9a65-cab98d3df915",
-    "slug": "aegis-shield",
-    "name": "Aegis Shield"
+    "slug": "agentik",
+    "name": "Agentik"
   },
   "admin": {
     "id": "6c1b1a2e-1111-4444-8888-aaaaaaaaaaaa",
@@ -68,7 +68,7 @@ POST /v1/auth/login
 content-type: application/json
 
 {
-  "orgSlug": "aegis-shield",
+  "orgSlug": "agentik",
   "email": "admin@aegis.example",
   "password": "choose-a-long-password"
 }
@@ -80,7 +80,7 @@ content-type: application/json
   "user": {
     "id": "6c1b1a2e-1111-4444-8888-aaaaaaaaaaaa",
     "orgId": "bdf1242f-0f10-480e-9a65-cab98d3df915",
-    "orgSlug": "aegis-shield",
+    "orgSlug": "agentik",
     "email": "admin@aegis.example",
     "role": "admin"
   }
@@ -125,7 +125,7 @@ Upload is multipart and admin-only. The worker must be running. Status starts at
 ```bash
 curl -s -X POST \
   -H "authorization: Bearer $TOKEN" \
-  -F "file=@samples/aegis-shield/incident-response-playbook.pdf" \
+  -F "file=@samples/agentik/incident-response-playbook.pdf" \
   http://127.0.0.1:3001/v1/knowledge-bases/$KB_ID/documents
 ```
 
@@ -403,7 +403,7 @@ authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.example
 content-type: application/json
 
 {
-  "instructions": "You answer only from Aegis Shield security policies. If a fact is not in the documents, say you do not know.",
+  "instructions": "You answer only from Agentik security policies. If a fact is not in the documents, say you do not know.",
   "name": "Aegis",
   "greeting": "Ask me about our security policies.",
   "tone": "direct",
@@ -422,7 +422,7 @@ content-type: application/json
 {
   "id": "aa11bb22-8888-4444-8888-222222222222",
   "version": 2,
-  "instructions": "You answer only from Aegis Shield security policies. If a fact is not in the documents, say you do not know.",
+  "instructions": "You answer only from Agentik security policies. If a fact is not in the documents, say you do not know.",
   "name": "Aegis",
   "greeting": "Ask me about our security policies.",
   "tone": "direct",

@@ -4,8 +4,8 @@ import { customer, org } from "./schema/index.js";
 import { seedActivity, type ActivityCustomer } from "./seed-activity.js";
 import { withTenant } from "./with-tenant.js";
 
-const AEGIS_SLUGS = ["aegisshield", "aegis-shield", "aegisshield-security"];
-const AEGIS_NAME = "aegisshield security";
+const AEGIS_SLUGS = ["agentik", "aegis-shield", "aegisshield", "aegisshield-security"];
+const AEGIS_NAME = "agentik";
 const ANCHOR_EMAIL = "arjun@agentik.com";
 
 const CUSTOMERS: ActivityCustomer[] = [
@@ -117,7 +117,7 @@ try {
   console.log(`org ${found.slug} (${found.name})`);
   if (!found.named) {
     console.log(
-      `note: no organization row is named AegisShield Security; seeded ${found.slug}, which owns ${ANCHOR_EMAIL}`,
+      `note: no organization row is named Agentik; seeded ${found.slug}, which owns ${ANCHOR_EMAIL}`,
     );
   }
   console.log(
@@ -138,7 +138,7 @@ async function findOrganization(): Promise<{ id: string; slug: string; name: str
   );
   if (named.length > 1) {
     throw new Error(
-      `Organization not unique: AegisShield Security matches ${named.map((row) => row.slug).join(", ")}`,
+      `Organization not unique: Agentik matches ${named.map((row) => row.slug).join(", ")}`,
     );
   }
   if (named[0]) return { ...named[0], named: true };
@@ -157,6 +157,6 @@ async function findOrganization(): Promise<{ id: string; slug: string; name: str
 
   const listed = rows.map((row) => `${row.slug} (${row.name})`).join(", ") || "none";
   throw new Error(
-    `Organization not found: AegisShield Security. Looked up slugs ${AEGIS_SLUGS.join(", ")} and name "AegisShield Security". No organization owns ${ANCHOR_EMAIL}. Existing organizations: ${listed}.`,
+    `Organization not found: Agentik. Looked up slugs ${AEGIS_SLUGS.join(", ")} and name "Agentik". No organization owns ${ANCHOR_EMAIL}. Existing organizations: ${listed}.`,
   );
 }

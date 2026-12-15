@@ -19,6 +19,7 @@ interface PublicStore {
   name: string;
   widgetKey: string;
   starters?: string[];
+  subtitle?: string;
   appearance?: {
     mainColor: string;
     highlightColor: string;
@@ -150,7 +151,7 @@ export function CustomerChat({ slug }: { slug: string }) {
       setAppearance((current) => {
         const painted = paintAppearance(pub.slug, pub.name, pub.appearance);
         if (!current) return painted;
-        return { ...painted, assistantName: current.assistantName, greeting: current.greeting, tone: current.tone };
+        return { ...painted, assistantName: current.assistantName, greeting: current.greeting, subtitle: current.subtitle, tone: current.tone };
       });
     }
     const onVisible = () => {
@@ -167,9 +168,10 @@ export function CustomerChat({ slug }: { slug: string }) {
 
   async function beginChat(session: CustomerSession, pub: PublicStore, cancelled: () => boolean) {
     setCustomer(session);
-    setAppearance(paintAppearance(session.orgSlug, pub.name, pub.appearance));
+    const painted = paintAppearance(session.orgSlug, pub.name, pub.appearance);
+    setAppearance({ ...painted, subtitle: pub.subtitle?.trim() || painted.subtitle });
     setStarters(cleanStarters(pub.starters));
-    void api<{ name: string; greeting: string; tone: string; starters?: string[] }>("/v1/assistant-voice", { token: session.token })
+    void api<{ name: string; greeting: string; subtitle?: string; tone: string; starters?: string[] }>("/v1/assistant-voice", { token: session.token })
       .then((voice) => {
         if (cancelled()) return;
         if (Array.isArray(voice.starters)) setStarters(cleanStarters(voice.starters));
@@ -177,6 +179,7 @@ export function CustomerChat({ slug }: { slug: string }) {
           ...current,
           assistantName: voice.name || current.assistantName,
           greeting: voice.greeting || current.greeting,
+          subtitle: voice.subtitle?.trim() || current.subtitle,
           tone: voice.tone || current.tone,
         } : current);
       })
@@ -359,7 +362,7 @@ export function CustomerChat({ slug }: { slug: string }) {
         <header className="desktop-head">
           <div>
             <h1>{assistantTitle(appearance.assistantName, appearance.companyName)}</h1>
-            <p className="hint">{headerSubtitle(slug, appearance.greeting)}</p>
+            <p className="hint">{appearance.subtitle?.trim() || appearance.greeting}</p>
           </div>
           {customer.guest ? (
             <button className="ghost" type="button" onClick={goToLogin}>Sign in</button>
@@ -488,16 +491,6 @@ function chatPalette(slug: string, mainColor: string): { brand: string; soft: st
 function assistantTitle(name: string, company: string): string {
   const base = name.trim() || company;
   return /assistant/i.test(base) ? base : `${base} Assistant`;
-}
-
-function headerSubtitle(slug: string, greeting: string): string {
-  const designed = slug === "nova-care"
-    ? "Billing, appointments and lab help"
-    : slug === "agentik"
-      ? "Security policies and incidents"
-      : "";
-  if (designed && /^Hi, I can help with questions about /i.test(greeting)) return designed;
-  return greeting;
 }
 
 function AssistantMark({ logo }: { logo: string | null }) {

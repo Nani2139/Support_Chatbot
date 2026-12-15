@@ -59,6 +59,7 @@ export const agentProfileRequest = z.object({
   capabilities: agentCapabilitiesRequest.optional(),
   name: z.string().trim().max(80).optional(),
   greeting: z.string().trim().max(400).optional(),
+  subtitle: z.string().trim().max(160).optional(),
   tone: z.string().trim().max(80).optional(),
   starters: z.array(z.string().trim().min(1).max(120)).max(3).optional(),
 });

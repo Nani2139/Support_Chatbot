@@ -17,7 +17,7 @@ export function createGetOrderStatusTool(lookup: OrderStatusLookup): Tool {
     definition: {
       name: GET_ORDER_STATUS,
       description:
-        "Look up status and tracking for one order belonging to the current customer. Use this instead of guessing.",
+        "Look up status and tracking for one order belonging to the current customer. Call this before stating an order status. Do not use the knowledge-base search for an order status.",
       strict: true,
       parameters: {
         type: "object",

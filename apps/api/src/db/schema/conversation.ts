@@ -68,6 +68,7 @@ export const message = pgTable(
     content: text("content").notNull(),
     citations: jsonb("citations").$type<StoredCitation[]>().notNull().default(sql`'[]'::jsonb`),
     activity: jsonb("activity").$type<StoredActivity>().notNull().default(sql`'{"tools":[],"orders":[]}'::jsonb`),
+    promptVersion: text("prompt_version"),
     createdAt: createdAtColumn(),
   },
   (table) => [
@@ -90,6 +91,7 @@ export const supportTicket = pgTable(
       .references(() => conversation.id, { onDelete: "cascade" }),
     ticketNumber: text("ticket_number").notNull(),
     category: text("category").notNull(),
+    summary: text("summary").notNull().default(""),
     orderId: uuid("order_id").references(() => customerOrder.id, { onDelete: "set null" }),
     status: text("status").notNull().default("open"),
     requesterEmail: text("requester_email"),

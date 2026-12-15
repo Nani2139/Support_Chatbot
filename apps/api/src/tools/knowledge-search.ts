@@ -12,7 +12,7 @@ export function createKnowledgeSearchTool(scope: {
     definition: {
       name: SEARCH_KNOWLEDGE_BASE,
       description:
-        "Search this organization's uploaded documents before answering a factual question. Documents can include policies, products, and other uploaded material.",
+        "Search this organization's uploaded documents. Call this for a factual question whose answer could be in those files, including policies, procedures, products, and people named in a document. Do not call this for your own name or capabilities, or for the customer's own order status. Pass the latest customer question as query.",
       strict: true,
       parameters: {
         type: "object",

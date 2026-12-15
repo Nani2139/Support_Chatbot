@@ -3,9 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { api } from "../../lib/api";
-import { DEMO_PASSWORD } from "../../lib/demo";
 import { shownError } from "../../lib/errors";
-import { saveCustomer, saveStaff } from "../../lib/session";
+import { saveStaff } from "../../lib/session";
 
 interface StaffLogin {
   token?: string;
@@ -13,17 +12,12 @@ interface StaffLogin {
   organizations?: { slug: string; name: string }[];
 }
 
-const DEMOS = [
-  { label: "Nova Care · Priya Nair", orgSlug: "nova-care", email: "priya@novacare.test", name: "Priya Nair" },
-  { label: "Nova Care · Rahul Verma", orgSlug: "nova-care", email: "rahul@novacare.test", name: "Rahul Verma" },
-  { label: "Agentik · Arjun Rao", orgSlug: "agentik", email: "arjun@agentik.com", name: "Arjun Rao" },
-];
-
 export default function LoginPage() {
   const router = useRouter();
   const [orgSlug, setOrgSlug] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [store, setStore] = useState("");
   const [organizations, setOrganizations] = useState<{ slug: string; name: string }[]>([]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -65,31 +59,6 @@ export default function LoginPage() {
     }
   }
 
-  async function continueAs(person: (typeof DEMOS)[number]) {
-    setBusy(true);
-    setError("");
-    try {
-      const signed = await api<{ token: string; orgSlug: string; orgName: string; customer: { name: string; email: string } }>("/v1/auth/customer-login", {
-        body: { orgSlug: person.orgSlug, email: person.email, password: DEMO_PASSWORD },
-      });
-      saveCustomer({
-        token: signed.token,
-        orgSlug: signed.orgSlug,
-        orgName: signed.orgName,
-        email: signed.customer.email,
-        name: signed.customer.name,
-        guest: false,
-      });
-      router.push(`/${signed.orgSlug}`);
-    } catch (cause) {
-      setError(shownError(cause, "Could not open that customer chat"));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  const store = orgSlug.trim() || "nova-care";
-
   return (
     <main className="signin">
       <section className="card">
@@ -123,17 +92,12 @@ export default function LoginPage() {
       </section>
       <section className="card stack">
         <h1>Customer chat</h1>
-        <p className="hint">Chat with support. Guests can ask about policies, not account details.</p>
-        <button className="primary" type="button" disabled={busy} onClick={() => void continueAs(DEMOS[0]!)}>Continue as Priya (demo)</button>
-        <button className="ghost" type="button" onClick={() => router.push(`/${store}`)}>Continue as guest</button>
-      </section>
-      <section className="card stack">
-        <h1>Demo logins</h1>
-        {DEMOS.map((person) => (
-          <button key={person.email} className="ghost" type="button" disabled={busy} onClick={() => void continueAs(person)}>
-            {person.label}
-          </button>
-        ))}
+        <p className="hint">Open a store as a guest. Named customers sign in on that store's own page.</p>
+        <label>
+          Store
+          <input value={store} placeholder="agentik" onChange={(event) => setStore(event.target.value)} />
+        </label>
+        <button className="primary" type="button" disabled={store.trim() === ""} onClick={() => router.push(`/${store.trim()}`)}>Open guest chat</button>
       </section>
     </main>
   );

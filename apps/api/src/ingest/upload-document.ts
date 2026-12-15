@@ -8,7 +8,6 @@ import { HttpError } from "../http/http-error.js";
 import { MAX_UPLOAD_BYTES } from "../http/limits.js";
 import { enqueueIngest } from "./enqueue.js";
 import { IngestRejected, inspectUpload } from "./extract.js";
-import { removeUpload, writeUpload } from "./storage.js";
 
 export async function uploadDocument(input: {
   orgId: string;
@@ -56,7 +55,6 @@ export async function uploadDocument(input: {
   const documentId = randomUUID();
   const filename = cleanFilename(input.filename);
   const storageKey = `${input.orgId}/${documentId}`;
-  await writeUpload(input.uploadDir, storageKey, input.bytes);
   try {
     await withTenant(input.orgId, async (tx) => {
       await tx.insert(document).values({
@@ -72,13 +70,13 @@ export async function uploadDocument(input: {
         orgId: input.orgId,
         documentId,
         storageKey,
+        content: input.bytes,
         mimeType: kind === "pdf" ? "application/pdf" : "text/plain",
         byteSize: input.bytes.length,
         sha256: contentHash,
       });
     });
   } catch (error) {
-    await removeUpload(input.uploadDir, storageKey);
     if (isUniqueViolation(error)) throw new HttpError(409, "This file has already been uploaded");
     throw error;
   }

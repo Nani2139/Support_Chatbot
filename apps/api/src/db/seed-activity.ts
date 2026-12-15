@@ -74,7 +74,7 @@ export async function seedActivity(
       if (item.orderNumber && !orderId) {
         throw new Error(`Order not found for ticket ${item.number}: ${item.orderNumber}`);
       }
-      const saved = await ensureTicket(tx, orgId, person.email, thread.id, item, orderId ?? null);
+      const saved = await ensureTicket(tx, orgId, person.email, thread.id, item, orderId ?? null, person.summary);
       add(tickets, saved.inserted);
     }
 
@@ -208,13 +208,20 @@ async function ensureTicket(
   conversationId: string,
   item: ActivityTicket,
   orderId: string | null,
+  summary: string,
 ): Promise<{ inserted: boolean }> {
   const existing = await tx
-    .select({ id: supportTicket.id })
+    .select({ id: supportTicket.id, summary: supportTicket.summary })
     .from(supportTicket)
     .where(and(eq(supportTicket.orgId, orgId), eq(supportTicket.ticketNumber, item.number)))
     .limit(1);
-  if (existing[0]) return { inserted: false };
+  const found = existing[0];
+  if (found) {
+    if (found.summary.trim() === "" && summary.trim() !== "") {
+      await tx.update(supportTicket).set({ summary }).where(eq(supportTicket.id, found.id));
+    }
+    return { inserted: false };
+  }
   await tx.insert(supportTicket).values({
     orgId,
     conversationId,
@@ -223,6 +230,7 @@ async function ensureTicket(
     orderId,
     status: item.status,
     requesterEmail: email,
+    summary,
   });
   return { inserted: true };
 }

@@ -33,6 +33,7 @@ export default function AssistantPage() {
   const [staff, setStaff] = useState<StaffSession | null>(null);
   const [name, setName] = useState("");
   const [greeting, setGreeting] = useState("");
+  const [subtitle, setSubtitle] = useState("");
   const [tone, setTone] = useState("Friendly and brief");
   const [instructions, setInstructions] = useState("");
   const [capabilities, setCapabilities] = useState<Capabilities>(ALL_ON);
@@ -51,12 +52,14 @@ export default function AssistantPage() {
     const appearance = loadAppearance(session.orgSlug);
     setName(appearance.assistantName);
     setGreeting(appearance.greeting);
+    setSubtitle(appearance.subtitle ?? "");
     setTone(appearance.tone);
-    void api<{ instructions: string; name?: string; greeting?: string; tone?: string; starters?: string[]; capabilities?: Partial<Capabilities> }>("/v1/agent-profile", { token: session.token })
+    void api<{ instructions: string; name?: string; greeting?: string; subtitle?: string; tone?: string; starters?: string[]; capabilities?: Partial<Capabilities> }>("/v1/agent-profile", { token: session.token })
       .then((profile) => {
         setInstructions(profile.instructions);
         if (profile.name) setName(profile.name);
         if (profile.greeting) setGreeting(profile.greeting);
+        if (typeof profile.subtitle === "string") setSubtitle(profile.subtitle);
         if (profile.tone) setTone(profile.tone);
         setStarters(padStarters(profile.starters));
         if (profile.capabilities) setCapabilities({ ...ALL_ON, ...profile.capabilities });
@@ -93,10 +96,10 @@ export default function AssistantPage() {
     try {
       if (instructions.trim() !== "") {
         const questions = starters.map((item) => item.trim()).filter((item) => item !== "").slice(0, 3);
-        await api("/v1/agent-profile", { token: staff.token, method: "PUT", body: { instructions, capabilities, name, greeting, tone, starters: questions } });
+        await api("/v1/agent-profile", { token: staff.token, method: "PUT", body: { instructions, capabilities, name, greeting, subtitle, tone, starters: questions } });
       }
       const appearance = loadAppearance(staff.orgSlug);
-      saveAppearance(staff.orgSlug, { ...appearance, assistantName: name, greeting, tone });
+      saveAppearance(staff.orgSlug, { ...appearance, assistantName: name, greeting, subtitle, tone });
       setSaved("Saved. Changes apply from the next message.");
     } catch (cause) {
       setProblem(shownError(cause, "Could not save the assistant"));
@@ -160,6 +163,7 @@ export default function AssistantPage() {
         <p className="hint">Changes apply from the next message.</p>
         <label>Name<input value={name} onChange={(event) => setName(event.target.value)} /></label>
         <label>Greeting<input value={greeting} onChange={(event) => setGreeting(event.target.value)} /></label>
+        <label>Subtitle<input value={subtitle} onChange={(event) => setSubtitle(event.target.value)} placeholder="Shown under the assistant name" /></label>
         <label>
           Tone
           <select value={tone} onChange={(event) => setTone(event.target.value)}>

@@ -1,8 +1,8 @@
 import { and, asc, desc, eq, gt, inArray, isNull } from "drizzle-orm";
 import { readCapabilities, type AgentCapabilities, DEFAULT_CAPABILITIES } from "../agent/capabilities.js";
-import { customerSystemPrompt, EMPTY_VOICE, LATEST_QUESTION_FOCUS, type AssistantVoice } from "../agent/prompt.js";
+import { customerSystemPrompt, EMPTY_VOICE, LATEST_QUESTION_FOCUS, PROMPT_VERSION, type AssistantVoice } from "../agent/prompt.js";
 import { hasCitation, stripCitations } from "../agent/citations.js";
-import { isAssistantMetaQuestion, runCustomerTurn } from "../agent/customer-turn.js";
+import { runCustomerTurn } from "../agent/customer-turn.js";
 import {
   groupMessages,
   HISTORY_TOKEN_BUDGET,
@@ -30,7 +30,6 @@ import { enqueueSummary, olderTranscriptTokens } from "./summary.js";
 import { ToolSyntaxFilter, stripToolSyntax } from "../agent/visible-text.js";
 
 export const ESCALATED_REPLY = "A human has been notified and will follow up on this conversation.";
-export const GUEST_SIGN_IN_REPLY = "Sign in to check orders, tickets, and your account. I can still answer general policy questions.";
 export const GUEST_EMAIL_REPLY = "What email should the support team use to reach you?";
 export const HANDOFF_REPLY = "A person from the support team will reply in this chat.";
 
@@ -101,12 +100,6 @@ export async function sendCustomerMessage(input: {
     }
     const handed = await handoffWithoutModel(input);
     if (handed) return handed;
-    if (input.guest && guestNeedsSignIn(input.content)) {
-      const reply = emptyReply(GUEST_SIGN_IN_REPLY);
-      await storeReply(input, reply);
-      publish(input.onEvent, reply, true);
-      return reply;
-    }
 
     const history = await recentMessages(input.orgId, input.conversationId, state.summaryUntilSeq);
     const llm = loadLlmConfig();
@@ -179,7 +172,7 @@ export async function sendCustomerMessage(input: {
       tickets,
       tools: activity.tools,
     };
-    await storeReply(input, reply);
+    await storeReply(input, reply, PROMPT_VERSION);
     publish(input.onEvent, reply, false);
     const olderTokens = olderTranscriptTokens([
       ...history.messages,
@@ -395,16 +388,6 @@ async function lastAssistantAskedForEmail(orgId: string, conversationId: string)
   return rows.some((row) => row.role === "assistant" && row.content === GUEST_EMAIL_REPLY);
 }
 
-export function guestNeedsSignIn(question: string): boolean {
-  const text = question.trim();
-  if (/\b(?:SS|SWT)-\d+\b/i.test(text)) return true;
-  if (/\b(my order|order number|order status)\b/i.test(text)) return true;
-  if (/\border\b/i.test(text) && /\b(where|track|tracking|status|shipped|delivery)\b/i.test(text)) return true;
-  if (/\b(my name|my email|my account|who am i|my details)\b/i.test(text)) return true;
-  if (/\b(my ticket|support ticket|open a ticket|create a ticket|raise a ticket)\b/i.test(text)) return true;
-  return false;
-}
-
 function enabledTools<T>(capabilities: AgentCapabilities, available: Record<keyof AgentCapabilities, T>): T[] {
   return (Object.keys(available) as (keyof AgentCapabilities)[])
     .filter((key) => capabilities[key])
@@ -439,6 +422,7 @@ async function conversationState(orgId: string, customerId: string, conversation
         assistantName: agentProfile.assistantName,
         greeting: agentProfile.greeting,
         tone: agentProfile.tone,
+        subtitle: agentProfile.subtitle,
       })
       .from(agentProfile)
       .orderBy(desc(agentProfile.version))
@@ -451,7 +435,7 @@ async function conversationState(orgId: string, customerId: string, conversation
     instructions: profiles[0]?.instructions ?? "Help the customer with this store's orders and policies.",
     capabilities: profiles[0] ? readCapabilities(profiles[0].capabilities) : DEFAULT_CAPABILITIES,
     voice: profiles[0]
-      ? { name: profiles[0].assistantName, greeting: profiles[0].greeting, tone: profiles[0].tone }
+      ? { name: profiles[0].assistantName, greeting: profiles[0].greeting, tone: profiles[0].tone, subtitle: profiles[0].subtitle }
       : EMPTY_VOICE,
   };
 }
@@ -529,6 +513,7 @@ async function storedReply(
 async function storeReply(
   input: { orgId: string; conversationId: string; clientMessageId: string; content: string },
   reply: CustomerReply,
+  promptVersion?: string,
 ): Promise<void> {
   await withTenant(input.orgId, async (tx) => {
     await tx
@@ -576,8 +561,17 @@ async function storeReply(
           snippet: source.content,
         })),
         activity: { tools: reply.tools, orders: reply.orders },
+        ...(promptVersion ? { promptVersion } : {}),
       },
     ]);
+    if (promptVersion) {
+      process.stdout.write(`${JSON.stringify({
+        msg: "assistant message",
+        promptVersion,
+        orgId: input.orgId,
+        conversationId: input.conversationId,
+      })}\n`);
+    }
   });
 }
 
@@ -794,59 +788,25 @@ function normalizeAnswer(answer: string): string {
     .replace(/【(S\d+)】/g, "[$1]"));
 }
 
+/**
+ * Citation guardrail. This does not choose a tool and does not know any store's
+ * products or policies. If the model already searched and then refused or deferred,
+ * the reply uses the retrieved sentence that overlaps the question.
+ */
 function quoteRetrievedAnswer(answer: string, messages: readonly ChatMessage[]): string {
   const question = [...messages].reverse().find((item) => item.role === "user" && !item.content.startsWith("The retrieved source answers"))?.content ?? "";
   if (/file size|\bmb\b|megabyte/i.test(question)) return answer;
-  const trial = sourceSentence(messages, /3-day free trial/i);
-  if (trial && /\btrial\b/i.test(question) && !/30\s*days/i.test(answer)) {
-    return `${trial.text} [${trial.label}]`;
-  }
-  if (isStorePolicyAnswer(answer) && !asksAboutStorePolicy(question)) {
-    const hit = bestSourceSentence(messages, question);
-    if (hit) return `${hit.text} [${hit.label}]`;
-  }
-  if (!/\b(do not know|don't know|sign in|look that up|could not find|let me look|let me check)\b/i.test(answer)) return answer;
+  if (!/\b(do not know|don't know|look that up|could not find|let me look|let me check)\b/i.test(answer)) return answer;
   const hit = bestSourceSentence(messages, question);
   if (!hit) return answer;
   return `${hit.text} [${hit.label}]`;
-}
-
-function isStorePolicyAnswer(answer: string): boolean {
-  return /\b(unworn|final sale|exchanged within|exchange window)\b/i.test(answer);
-}
-
-function asksAboutStorePolicy(question: string): boolean {
-  return /\b(exchange|return|refund|unworn|garment|fabric care)\b/i.test(question);
-}
-
-function sourceSentence(
-  messages: readonly ChatMessage[],
-  pattern: RegExp,
-): { text: string; label: string } | null {
-  for (const parsed of toolObjects(messages, SEARCH_KNOWLEDGE_BASE)) {
-    if (parsed.found !== true || !Array.isArray(parsed.sources)) continue;
-    for (const row of parsed.sources) {
-      if (!row || typeof row !== "object") continue;
-      const record = row as Record<string, unknown>;
-      if (typeof record.content !== "string" || typeof record.label !== "string") continue;
-      const sentences = record.content.split(/(?<=[.!])\s+/);
-      for (let index = 0; index < sentences.length; index += 1) {
-        const sentence = sentences[index];
-        if (!sentence || !pattern.test(sentence)) continue;
-        const next = sentences[index + 1];
-        const text = next && /avada|30\s*days/i.test(next) ? `${sentence} ${next}` : sentence;
-        return { text: text.replace(/\s+/g, " ").trim(), label: record.label };
-      }
-    }
-  }
-  return null;
 }
 
 function bestSourceSentence(
   messages: readonly ChatMessage[],
   question: string,
 ): { text: string; label: string } | null {
-  const stop = new Set(["what", "how", "long", "this", "that", "with", "from", "your", "about", "mentioned", "document", "shopify", "there"]);
+  const stop = new Set(["what", "how", "long", "this", "that", "with", "from", "your", "about", "mentioned", "document", "there"]);
   const terms = question.toLowerCase().split(/[^a-z0-9]+/).filter((term) => term.length > 3 && !stop.has(term));
   if (terms.length === 0) return null;
   let best: { text: string; label: string; score: number } | null = null;
@@ -870,8 +830,6 @@ function bestSourceSentence(
 }
 
 function unknownKnowledgeReply(answer: string, messages: readonly ChatMessage[]): string {
-  const question = [...messages].reverse().find((item) => item.role === "user")?.content ?? "";
-  if (isAssistantMetaQuestion(question)) return answer;
   const searches = toolObjects(messages, SEARCH_KNOWLEDGE_BASE);
   if (hasFileSizeClaim(answer) && (searches.length === 0 || hasUnsupportedMeasurement(answer, searches))) {
     return "I do not know. I could not find that in the knowledge base.";

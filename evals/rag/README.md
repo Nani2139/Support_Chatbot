@@ -1,6 +1,6 @@
 # RAG evals
 
-Retrieval and answer checks for the sample documents in `samples/aegis-shield` and `samples/nova-care`. This folder does not ingest documents. Upload those files into the matching organizations first. The dataset expects the filenames in `dataset/cases.json`.
+Retrieval and answer checks for the sample documents in `samples/agentik` and `samples/nova-care`. This folder does not ingest documents. Upload those files into the matching organizations first. The dataset expects the filenames in `dataset/cases.json`.
 
 ## What it runs
 

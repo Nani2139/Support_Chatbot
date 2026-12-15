@@ -179,7 +179,7 @@
       "documents": ["zero-trust-access-and-mfa.pdf"],
       "must_include": ["github_oidc_ttl_seconds: 900"]
     },
-    "note": "The question is stuffed with boilerplate that is copied across every AegisShield standard, so overlap reranking can prefer the wrong chunk."
+    "note": "The question is stuffed with boilerplate that is copied across every standard in the Agentik sample, so overlap reranking can prefer the wrong chunk."
   },
   {
     "id": "ag-multihop-ir-and-crypto",

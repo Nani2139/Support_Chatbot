@@ -30,6 +30,11 @@ export function failEveryIngestAttempt(documentId: string): void {
   failEveryAttemptFor.add(documentId);
 }
 
+function fileBytes(content: Buffer | null): Buffer | null {
+  if (!content || content.length === 0) return null;
+  return Buffer.isBuffer(content) ? content : Buffer.from(content);
+}
+
 class IngestSkipped extends Error {
   constructor() {
     super("Ingest skipped");
@@ -80,7 +85,11 @@ async function ingestDocument(data: IngestJobData, uploadDir: string): Promise<v
 
   const located = await withTenant(data.orgId, async (tx) => {
     const files = await tx
-      .select({ storageKey: documentFile.storageKey, mimeType: documentFile.mimeType })
+      .select({
+        storageKey: documentFile.storageKey,
+        mimeType: documentFile.mimeType,
+        content: documentFile.content,
+      })
       .from(documentFile)
       .where(eq(documentFile.documentId, data.documentId));
     const names = await tx
@@ -92,7 +101,7 @@ async function ingestDocument(data: IngestJobData, uploadDir: string): Promise<v
   const file = located.file;
   if (!file) throw new IngestRejected("The uploaded file is missing");
 
-  const bytes = await readUpload(uploadDir, file.storageKey);
+  const bytes = fileBytes(file.content) ?? await readUpload(uploadDir, file.storageKey);
   const kind: UploadKind = file.mimeType === "application/pdf" ? "pdf" : "utf8";
   const chunks = await extractChunks(bytes, kind, located.filename);
   const prepared = chunks.map((chunk) => ({

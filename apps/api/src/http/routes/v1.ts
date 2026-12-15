@@ -52,7 +52,7 @@ const staffUserSchema = {
 
 const agentProfileSchema = {
   type: "object",
-  required: ["id", "version", "instructions", "name", "greeting", "tone", "starters", "capabilities", "createdAt"],
+  required: ["id", "version", "instructions", "name", "greeting", "subtitle", "tone", "starters", "capabilities", "createdAt"],
   additionalProperties: false,
   properties: {
     id: { type: "string" },
@@ -60,6 +60,7 @@ const agentProfileSchema = {
     instructions: { type: "string" },
     name: { type: "string" },
     greeting: { type: "string" },
+    subtitle: { type: "string" },
     tone: { type: "string" },
     starters: { type: "array", items: { type: "string" }, maxItems: 3 },
     capabilities: {
@@ -302,6 +303,7 @@ export function registerV1Routes(app: FastifyInstance, config: ServerConfig): vo
       return saveAgentProfile(staffPrincipal(request), body.instructions, body.capabilities, {
         name: body.name,
         greeting: body.greeting,
+        subtitle: body.subtitle,
         tone: body.tone,
       }, body.starters);
     },

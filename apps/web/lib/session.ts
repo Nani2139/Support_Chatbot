@@ -21,6 +21,7 @@ export interface Appearance {
   companyName: string;
   assistantName: string;
   greeting: string;
+  subtitle?: string;
   tone: string;
   mainColor: string;
   highlightColor: string;

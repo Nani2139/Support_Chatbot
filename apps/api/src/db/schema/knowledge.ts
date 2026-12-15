@@ -25,6 +25,14 @@ const tsvector = customType<{ data: string }>({
   },
 });
 
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({
+  dataType() {
+    return "bytea";
+  },
+});
+
+const MAX_DOCUMENT_BYTES = 5_242_880;
+
 export const knowledgeBase = pgTable(
   "knowledge_base",
   {
@@ -80,6 +88,7 @@ export const documentFile = pgTable(
       .notNull()
       .references(() => document.id, { onDelete: "cascade" }),
     storageKey: text("storage_key").notNull(),
+    content: bytea("content"),
     mimeType: text("mime_type").notNull(),
     byteSize: integer("byte_size").notNull(),
     sha256: text("sha256").notNull(),
@@ -88,7 +97,8 @@ export const documentFile = pgTable(
   (table) => [
     index("document_file_org_id").on(table.orgId),
     uniqueIndex("document_file_document").on(table.documentId),
-    check("document_file_byte_size", sql`${table.byteSize} >= 0`),
+    check("document_file_byte_size", sql`${table.byteSize} >= 0 and ${table.byteSize} <= ${MAX_DOCUMENT_BYTES}`),
+    check("document_file_content_size", sql`${table.content} is null or octet_length(${table.content}) <= ${MAX_DOCUMENT_BYTES}`),
     tenantIsolationPolicy("document_file"),
   ],
 ).enableRLS();
@@ -136,6 +146,7 @@ export const agentProfile = pgTable(
     instructions: text("instructions").notNull(),
     assistantName: text("assistant_name").notNull().default(""),
     greeting: text("greeting").notNull().default(""),
+    subtitle: text("subtitle").notNull().default(""),
     tone: text("tone").notNull().default(""),
     starters: jsonb("starters").$type<string[]>().notNull().default([]),
     capabilities: jsonb("capabilities").$type<AgentCapabilities>().notNull().default({
