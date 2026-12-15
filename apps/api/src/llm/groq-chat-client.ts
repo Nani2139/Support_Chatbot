@@ -28,7 +28,7 @@ export class GroqChatClient implements ChatClient {
         include_reasoning: true,
         temperature: 0.6,
         max_completion_tokens: request.maxCompletionTokens ?? MAX_COMPLETION_TOKENS,
-      });
+      }, { signal: request.signal });
       const message = completion.choices[0]?.message;
       if (!message) {
         throw new Error("Groq returned no message");
@@ -64,7 +64,7 @@ export class GroqChatClient implements ChatClient {
         temperature: 0.6,
         max_completion_tokens: request.maxCompletionTokens ?? MAX_COMPLETION_TOKENS,
         stream: true,
-      });
+      }, { signal: request.signal });
       let content = "";
       let reasoning = "";
       let sawTool = false;

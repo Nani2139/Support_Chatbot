@@ -29,6 +29,7 @@ export {
   orgCounter,
   supportTicket,
 } from "./conversation.js";
+export type { StoredActivity, StoredCitation } from "./conversation.js";
 
 export const schema = {
   org,

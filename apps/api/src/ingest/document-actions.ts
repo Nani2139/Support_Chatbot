@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { document, documentFile } from "../db/schema/index.js";
 import { withTenant } from "../db/with-tenant.js";
 import { HttpError } from "../http/http-error.js";
+import { publicErrorMessage } from "../http/public-message.js";
 import { enqueueIngest, removeIngestJob } from "./enqueue.js";
 import { removeUpload } from "./storage.js";
 
@@ -32,7 +33,12 @@ export async function getDocument(orgId: string, documentId: string): Promise<Do
   );
   const row = rows[0];
   if (!row) throw new HttpError(404, "Document not found");
-  return row;
+  return {
+    ...row,
+    error: row.error
+      ? publicErrorMessage(row.error, "This file could not be prepared. Click Reindex to try again.")
+      : null,
+  };
 }
 
 export async function deleteDocument(input: {

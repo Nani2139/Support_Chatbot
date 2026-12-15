@@ -1,10 +1,15 @@
-import { randomBytes } from "node:crypto";
-import { and, desc, eq } from "drizzle-orm";
+import { randomBytes, timingSafeEqual } from "node:crypto";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { getDb } from "../db/client.js";
+import { DEMO_PASSWORD } from "../db/demo-catalog.js";
 import { isUniqueViolation } from "../db/pg-error.js";
-import { agentProfile, customer, org, orgUser } from "../db/schema/index.js";
+import { agentProfile, customer, knowledgeBase, org, orgUser } from "../db/schema/index.js";
+import type { StoredAppearance } from "../db/schema/identity.js";
 import { withTenant } from "../db/with-tenant.js";
 import { HttpError } from "../http/http-error.js";
+import { DEFAULT_CAPABILITIES, readCapabilities, type AgentCapabilities } from "../agent/capabilities.js";
+import { defaultStarters, readStarters } from "../agent/starters.js";
+import { type AssistantVoice } from "../agent/prompt.js";
 import { hashPassword, verifyPassword } from "./password.js";
 import { customerSignatureMatches, signCustomerEmail } from "./customer-signature.js";
 import { signCustomerToken, signStaffToken, type StaffPrincipal } from "./token.js";
@@ -44,51 +49,142 @@ export async function loadStaffUser(userId: string, orgId: string): Promise<Staf
 }
 
 export async function loginStaff(input: {
-  orgSlug: string;
+  orgSlug?: string;
   email: string;
   password: string;
   sessionSecret: string;
-}): Promise<{ token: string; user: StaffUser }> {
-  const orgs = await getDb()
-    .select({ id: org.id, slug: org.slug })
-    .from(org)
-    .where(eq(org.slug, input.orgSlug));
-  const found = orgs[0];
-  const users = found
-    ? await getDb()
-        .select({
-          id: orgUser.id,
-          email: orgUser.email,
-          role: orgUser.role,
-          passwordHash: orgUser.passwordHash,
-        })
-        .from(orgUser)
-        .where(and(eq(orgUser.orgId, found.id), eq(orgUser.email, input.email)))
-    : [];
-  const user = users[0];
-  const hash = user?.passwordHash ?? (await dummyPasswordHash);
-  const passwordOk = await verifyPassword(input.password, hash);
-  if (!found || !user || !passwordOk || (user.role !== "admin" && user.role !== "member")) {
+}): Promise<{ token: string; user: StaffUser } | { organizations: { slug: string; name: string }[] }> {
+  const rows = await getDb()
+    .select({
+      id: orgUser.id,
+      email: orgUser.email,
+      role: orgUser.role,
+      passwordHash: orgUser.passwordHash,
+      orgId: org.id,
+      orgSlug: org.slug,
+      orgName: org.name,
+    })
+    .from(orgUser)
+    .innerJoin(org, eq(orgUser.orgId, org.id))
+    .where(and(
+      eq(orgUser.email, input.email),
+      input.orgSlug ? eq(org.slug, input.orgSlug) : undefined,
+    ));
+  if (rows.length === 0) {
+    await verifyPassword(input.password, await dummyPasswordHash);
     throw new HttpError(401, "Invalid email or password");
   }
+  const matches = [];
+  for (const row of rows) {
+    if (row.role !== "admin" && row.role !== "member") continue;
+    if (await verifyPassword(input.password, row.passwordHash)) matches.push(row);
+  }
+  if (matches.length === 0) throw new HttpError(401, "Invalid email or password");
+  if (!input.orgSlug && matches.length > 1) {
+    return { organizations: matches.map((row) => ({ slug: row.orgSlug, name: row.orgName })) };
+  }
+  const user = matches[0];
+  if (!user) throw new HttpError(401, "Invalid email or password");
   const role = user.role === "admin" ? "admin" : "member";
   return {
-    token: signStaffToken(
-      { userId: user.id, orgId: found.id, role },
-      input.sessionSecret,
-    ),
+    token: signStaffToken({ userId: user.id, orgId: user.orgId, role }, input.sessionSecret),
     user: {
       id: user.id,
-      orgId: found.id,
-      orgSlug: found.slug,
+      orgId: user.orgId,
+      orgSlug: user.orgSlug,
       email: user.email,
       role,
     },
   };
 }
 
-export async function createOrganization(input: {
+export async function publicOrganization(slug: string, demo: boolean): Promise<{
   slug: string;
+  name: string;
+  widgetKey: string;
+  assistantName: string;
+  greeting: string;
+  starters: string[];
+  customers: { name: string; email: string }[];
+  appearance: StoredAppearance | null;
+}> {
+  const rows = await getDb()
+    .select({ id: org.id, slug: org.slug, name: org.name, widgetKey: org.widgetKey, appearance: org.appearance })
+    .from(org)
+    .where(eq(org.slug, slug));
+  const found = rows[0];
+  if (!found) throw new HttpError(404, "Organization not found");
+  const voice = await latestAssistantVoice(found.id);
+  return {
+    slug: found.slug,
+    name: found.name,
+    widgetKey: found.widgetKey,
+    assistantName: voice.name,
+    greeting: voice.greeting,
+    starters: voice.starters,
+    customers: demo ? await listedDemoCustomers(found.id) : [],
+    appearance: readAppearance(found.appearance),
+  };
+}
+
+export async function saveOrgAppearance(orgId: string, appearance: StoredAppearance): Promise<StoredAppearance> {
+  const stored = readAppearance(appearance);
+  if (!stored) throw new HttpError(400, "Appearance is not valid");
+  const updated = await getDb()
+    .update(org)
+    .set({ appearance: stored })
+    .where(eq(org.id, orgId))
+    .returning({ appearance: org.appearance });
+  const saved = readAppearance(updated[0]?.appearance);
+  if (!saved) throw new HttpError(404, "Organization not found");
+  return saved;
+}
+
+function readAppearance(value: unknown): StoredAppearance | null {
+  if (!value || typeof value !== "object") return null;
+  const record = value as Record<string, unknown>;
+  const mainColor = record.mainColor;
+  const highlightColor = record.highlightColor;
+  const theme = record.theme;
+  const logo = record.logoDataUrl;
+  if (typeof mainColor !== "string" || !/^#[0-9a-fA-F]{6}$/.test(mainColor)) return null;
+  if (typeof highlightColor !== "string" || !/^#[0-9a-fA-F]{6}$/.test(highlightColor)) return null;
+  if (theme !== "light" && theme !== "dark") return null;
+  const logoDataUrl = typeof logo === "string" && logo.startsWith("data:image/") && logo.length <= 700_000 ? logo : null;
+  return { mainColor, highlightColor, theme, logoDataUrl };
+}
+
+async function listedDemoCustomers(orgId: string): Promise<{ name: string; email: string }[]> {
+  const rows = await withTenant(orgId, (tx) =>
+    tx
+      .select({ name: customer.name, email: customer.email })
+      .from(customer)
+      .where(and(eq(customer.orgId, orgId), eq(customer.guest, false)))
+      .orderBy(customer.name),
+  );
+  return rows.flatMap((row) => (row.email ? [{ name: row.name, email: row.email }] : []));
+}
+
+const RESERVED_SLUGS = new Set(["admin", "login", "organizations", "chat", "documents", "api", "health", "ready", "v1"]);
+
+export function slugFromCompanyName(name: string): string {
+  const slug = name
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 48)
+    .replace(/-+$/g, "");
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || slug.length < 2) {
+    throw new HttpError(400, "Company name needs at least two letters or numbers");
+  }
+  if (RESERVED_SLUGS.has(slug)) {
+    throw new HttpError(400, "That company name is reserved. Choose another name");
+  }
+  return slug;
+}
+
+export async function createOrganization(input: {
   name: string;
   adminEmail: string;
   adminPassword: string;
@@ -98,6 +194,7 @@ export async function createOrganization(input: {
   widgetKey: string;
   identitySecret: string;
 }> {
+  const slug = slugFromCompanyName(input.name);
   const passwordHash = await hashPassword(input.adminPassword);
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const widgetKey = `wk_${randomBytes(24).toString("base64url")}`;
@@ -107,7 +204,7 @@ export async function createOrganization(input: {
         const orgs = await tx
           .insert(org)
           .values({
-            slug: input.slug,
+            slug,
             name: input.name,
             widgetKey,
             identitySecret,
@@ -126,6 +223,17 @@ export async function createOrganization(input: {
           .returning({ id: orgUser.id, email: orgUser.email });
         const admin = admins[0];
         if (!admin) throw new Error("admin insert returned no row");
+        await tx.execute(sql`select set_config('app.org_id', ${created.id}, true)`);
+        await tx.insert(knowledgeBase).values({ orgId: created.id, name: "Help center" });
+        await tx.insert(agentProfile).values({
+          orgId: created.id,
+          version: 1,
+          instructions: `You are the ${created.name} support agent. Answer from the help documents. Never invent an order status.`,
+          assistantName: created.name,
+          greeting: `Hi, I can help with questions about ${created.name}.`,
+          tone: "Friendly and brief",
+          starters: defaultStarters(created.name),
+        });
         return {
           org: created,
           admin: { id: admin.id, email: admin.email, role: "admin" as const },
@@ -138,9 +246,9 @@ export async function createOrganization(input: {
       const existing = await getDb()
         .select({ id: org.id })
         .from(org)
-        .where(eq(org.slug, input.slug));
+        .where(eq(org.slug, slug));
       if (existing.length > 0) {
-        throw new HttpError(409, "An organization with this slug already exists");
+        throw new HttpError(409, "An organization with this name already exists");
       }
     }
   }
@@ -181,6 +289,43 @@ export async function openCustomerSession(input: {
   };
 }
 
+export async function loginSeededCustomer(input: {
+  orgSlug: string;
+  email: string;
+  password: string;
+  sessionSecret: string;
+}): Promise<{ token: string; orgSlug: string; orgName: string; customer: { name: string; email: string } }> {
+  const passwordOk = samePassword(input.password, DEMO_PASSWORD);
+  const orgs = await getDb()
+    .select({ id: org.id, slug: org.slug, name: org.name })
+    .from(org)
+    .where(eq(org.slug, input.orgSlug));
+  const found = orgs[0];
+  const rows = found
+    ? await withTenant(found.id, (tx) =>
+        tx
+          .select({ id: customer.id, name: customer.name, email: customer.email, guest: customer.guest })
+          .from(customer)
+          .where(and(eq(customer.orgId, found.id), eq(customer.email, input.email), eq(customer.guest, false))),
+      )
+    : [];
+  const record = rows[0];
+  if (!passwordOk || !found || !record?.email) throw new HttpError(401, "Invalid email or password");
+  return {
+    token: signCustomerToken({ customerId: record.id, orgId: found.id, guest: false }, input.sessionSecret),
+    orgSlug: found.slug,
+    orgName: found.name,
+    customer: { name: record.name, email: record.email },
+  };
+}
+
+function samePassword(given: string, expected: string): boolean {
+  const left = Buffer.from(given);
+  const right = Buffer.from(expected);
+  if (left.length !== right.length) return false;
+  return timingSafeEqual(left, right);
+}
+
 export async function signSeededCustomer(input: {
   orgSlug: string;
   email: string;
@@ -205,6 +350,11 @@ export interface AgentProfileView {
   id: string;
   version: number;
   instructions: string;
+  name: string;
+  greeting: string;
+  tone: string;
+  starters: string[];
+  capabilities: AgentCapabilities;
   createdAt: string;
 }
 
@@ -215,6 +365,11 @@ export async function latestAgentProfile(principal: StaffPrincipal): Promise<Age
         id: agentProfile.id,
         version: agentProfile.version,
         instructions: agentProfile.instructions,
+        name: agentProfile.assistantName,
+        greeting: agentProfile.greeting,
+        tone: agentProfile.tone,
+        starters: agentProfile.starters,
+        capabilities: agentProfile.capabilities,
         createdAt: agentProfile.createdAt,
       })
       .from(agentProfile)
@@ -223,37 +378,86 @@ export async function latestAgentProfile(principal: StaffPrincipal): Promise<Age
   );
   const row = rows[0];
   if (!row) throw new HttpError(404, "Agent profile not found");
-  return { ...row, createdAt: iso(row.createdAt) };
+  return {
+    ...row,
+    starters: readStarters(row.starters),
+    capabilities: readCapabilities(row.capabilities),
+    createdAt: iso(row.createdAt),
+  };
+}
+
+export async function latestAssistantVoice(orgId: string): Promise<AssistantVoice & { starters: string[] }> {
+  const rows = await withTenant(orgId, (tx) =>
+    tx
+      .select({
+        name: agentProfile.assistantName,
+        greeting: agentProfile.greeting,
+        tone: agentProfile.tone,
+        starters: agentProfile.starters,
+      })
+      .from(agentProfile)
+      .orderBy(desc(agentProfile.version))
+      .limit(1),
+  );
+  const row = rows[0];
+  if (!row) return { name: "", greeting: "", tone: "", starters: [] };
+  return { name: row.name, greeting: row.greeting, tone: row.tone, starters: readStarters(row.starters) };
 }
 
 export async function saveAgentProfile(
   principal: StaffPrincipal,
   instructions: string,
+  capabilities?: AgentCapabilities,
+  voice?: Partial<AssistantVoice>,
+  starters?: string[],
 ): Promise<AgentProfileView> {
   try {
     return await withTenant(principal.orgId, async (tx) => {
       const current = await tx
-        .select({ version: agentProfile.version })
+        .select({
+          version: agentProfile.version,
+          capabilities: agentProfile.capabilities,
+          name: agentProfile.assistantName,
+          greeting: agentProfile.greeting,
+          tone: agentProfile.tone,
+          starters: agentProfile.starters,
+        })
         .from(agentProfile)
         .orderBy(desc(agentProfile.version))
         .limit(1)
         .for("update");
+      const previous = current[0];
       const inserted = await tx
         .insert(agentProfile)
         .values({
           orgId: principal.orgId,
-          version: (current[0]?.version ?? 0) + 1,
+          version: (previous?.version ?? 0) + 1,
           instructions,
+          capabilities: capabilities ?? (previous ? readCapabilities(previous.capabilities) : DEFAULT_CAPABILITIES),
+          assistantName: voice?.name ?? previous?.name ?? "",
+          greeting: voice?.greeting ?? previous?.greeting ?? "",
+          tone: voice?.tone ?? previous?.tone ?? "",
+          starters: starters ?? (previous ? readStarters(previous.starters) : []),
         })
         .returning({
           id: agentProfile.id,
           version: agentProfile.version,
           instructions: agentProfile.instructions,
+          name: agentProfile.assistantName,
+          greeting: agentProfile.greeting,
+          tone: agentProfile.tone,
+          starters: agentProfile.starters,
+          capabilities: agentProfile.capabilities,
           createdAt: agentProfile.createdAt,
         });
       const row = inserted[0];
       if (!row) throw new Error("agent profile insert returned no row");
-      return { ...row, createdAt: iso(row.createdAt) };
+      return {
+        ...row,
+        starters: readStarters(row.starters),
+        capabilities: readCapabilities(row.capabilities),
+        createdAt: iso(row.createdAt),
+      };
     });
   } catch (error) {
     if (error instanceof HttpError) throw error;

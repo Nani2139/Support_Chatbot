@@ -147,7 +147,10 @@ async function orderIdForCustomer(orgId: string, customerId: string, orderNumber
     tx
       .select({ id: customerOrder.id })
       .from(customerOrder)
-      .where(and(eq(customerOrder.customerId, customerId), eq(customerOrder.orderNumber, orderNumber))),
+      .where(and(
+        eq(customerOrder.customerId, customerId),
+        sql`lower(${customerOrder.orderNumber}) = lower(${orderNumber})`,
+      )),
   );
   return rows[0]?.id ?? null;
 }

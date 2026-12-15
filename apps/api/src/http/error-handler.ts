@@ -1,6 +1,7 @@
 import { apiErrorBody } from "@support-agent/shared";
 import type { FastifyError, FastifyInstance } from "fastify";
 import { HttpError } from "./http-error.js";
+import { publicErrorMessage } from "./public-message.js";
 
 export function registerErrorHandler(app: FastifyInstance): void {
   app.setNotFoundHandler((request, reply) => {
@@ -25,7 +26,7 @@ export function registerErrorHandler(app: FastifyInstance): void {
     return reply.status(clientStatus).send(
       apiErrorBody({
         code: errorCode(clientStatus),
-        message: clientStatus >= 500 ? "Internal error" : error.message,
+        message: clientStatus >= 500 ? "Internal error" : publicErrorMessage(error.message, "That request could not be completed."),
         details: errorDetails(error),
         requestId: request.id,
       }),

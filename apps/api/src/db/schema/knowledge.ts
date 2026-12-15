@@ -6,6 +6,7 @@ import {
   halfvec,
   index,
   integer,
+  jsonb,
   pgTable,
   text,
   uniqueIndex,
@@ -14,6 +15,7 @@ import {
 import { createdAtColumn, idColumn, updatedAtColumn } from "./columns.js";
 import { orgIdColumn } from "./identity.js";
 import { tenantIsolationPolicy } from "./tenant.js";
+import type { AgentCapabilities } from "../../agent/capabilities.js";
 
 export const EMBEDDING_DIMENSIONS = 768;
 
@@ -132,6 +134,17 @@ export const agentProfile = pgTable(
     orgId: orgIdColumn(),
     version: integer("version").notNull(),
     instructions: text("instructions").notNull(),
+    assistantName: text("assistant_name").notNull().default(""),
+    greeting: text("greeting").notNull().default(""),
+    tone: text("tone").notNull().default(""),
+    starters: jsonb("starters").$type<string[]>().notNull().default([]),
+    capabilities: jsonb("capabilities").$type<AgentCapabilities>().notNull().default({
+      search: true,
+      customer: true,
+      orders: true,
+      tickets: true,
+      handoff: true,
+    }),
     createdAt: createdAtColumn(),
   },
   (table) => [

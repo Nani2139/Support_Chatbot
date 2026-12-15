@@ -5,12 +5,16 @@ import { loadLlmConfig } from "../config/llm-config.js";
 import { document, documentChunk, documentFile } from "../db/schema/index.js";
 import { withTenant } from "../db/with-tenant.js";
 import { GeminiEmbeddingClient } from "../llm/gemini-embedding-client.js";
+import { RateLimitedError } from "../llm/errors.js";
 import type { EmbeddingClient } from "../llm/types.js";
+import { publicErrorMessage } from "../http/public-message.js";
 import { INGEST_ATTEMPTS, type IngestJobData } from "./enqueue.js";
 import { extractChunks, IngestRejected, type UploadKind } from "./extract.js";
 import { readUpload } from "./storage.js";
 
 const EMBED_BATCH = 8;
+const RATE_LIMIT_WAIT_MS = 65_000;
+const RATE_LIMIT_TRIES = 4;
 
 let failAfterEmbeddingCount: number | null = null;
 const failEveryAttemptFor = new Set<string>();
@@ -46,7 +50,7 @@ export async function processIngestJob(job: {
     if (error instanceof IngestSkipped) return;
     const lastAttempt = job.attemptsMade + 1 >= attempts;
     if (error instanceof IngestRejected || lastAttempt) {
-      await markDocument(job.data, "failed", error instanceof Error ? error.message : "Ingest failed");
+      await markDocument(job.data, "failed", ingestErrorMessage(error));
       if (error instanceof IngestRejected) throw new UnrecoverableError(error.message);
     } else {
       await markDocument(job.data, "pending", null);
@@ -74,21 +78,26 @@ async function ingestDocument(data: IngestJobData, uploadDir: string): Promise<v
     throw new Error("forced ingest failure");
   }
 
-  const files = await withTenant(data.orgId, (tx) =>
-    tx
+  const located = await withTenant(data.orgId, async (tx) => {
+    const files = await tx
       .select({ storageKey: documentFile.storageKey, mimeType: documentFile.mimeType })
       .from(documentFile)
-      .where(eq(documentFile.documentId, data.documentId)),
-  );
-  const file = files[0];
+      .where(eq(documentFile.documentId, data.documentId));
+    const names = await tx
+      .select({ filename: document.filename })
+      .from(document)
+      .where(eq(document.id, data.documentId));
+    return { file: files[0], filename: names[0]?.filename ?? "Document" };
+  });
+  const file = located.file;
   if (!file) throw new IngestRejected("The uploaded file is missing");
 
   const bytes = await readUpload(uploadDir, file.storageKey);
   const kind: UploadKind = file.mimeType === "application/pdf" ? "pdf" : "utf8";
-  const chunks = await extractChunks(bytes, kind);
+  const chunks = await extractChunks(bytes, kind, located.filename);
   const prepared = chunks.map((chunk) => ({
     ...chunk,
-    contentHash: createHash("sha256").update(chunk.content).digest("hex"),
+    contentHash: createHash("sha256").update(chunk.embedText).digest("hex"),
   }));
 
   const reused = await reusedEmbeddings(
@@ -96,11 +105,11 @@ async function ingestDocument(data: IngestJobData, uploadDir: string): Promise<v
     prepared.map((chunk) => chunk.contentHash),
   );
   const missing = prepared.filter((chunk) => !reused.has(chunk.contentHash));
-  const embedded = await embedMissing(missing.map((chunk) => chunk.content));
+  const embedded = await embedMissing(missing.map((chunk) => chunk.embedText));
   const vectors = prepared.map((chunk) => {
     const existing = reused.get(chunk.contentHash);
     if (existing) return existing;
-    const vector = embedded.get(chunk.content);
+    const vector = embedded.get(chunk.embedText);
     if (!vector) throw new Error(`Missing embedding for chunk ${chunk.chunkIndex}`);
     return vector;
   });
@@ -184,7 +193,7 @@ async function embedMissing(texts: string[]): Promise<Map<string, number[]>> {
   const unique = [...new Set(texts)];
   for (let start = 0; start < unique.length; start += EMBED_BATCH) {
     const batch = unique.slice(start, start + EMBED_BATCH);
-    const embedded = await embeddings.embed({ texts: batch, taskType: "RETRIEVAL_DOCUMENT" });
+    const embedded = await embedBatch(embeddings, batch);
     batch.forEach((text, index) => {
       const vector = embedded[index];
       if (!vector) throw new Error("Embedding response was short");
@@ -193,6 +202,26 @@ async function embedMissing(texts: string[]): Promise<Map<string, number[]>> {
     consumeEmbeddingFault(vectors.size);
   }
   return vectors;
+}
+
+async function embedBatch(embeddings: EmbeddingClient, texts: string[]): Promise<number[][]> {
+  for (let attempt = 0; attempt < RATE_LIMIT_TRIES; attempt += 1) {
+    try {
+      return await embeddings.embed({ texts, taskType: "RETRIEVAL_DOCUMENT" });
+    } catch (error) {
+      if (!(error instanceof RateLimitedError) || attempt + 1 === RATE_LIMIT_TRIES) throw error;
+      process.stdout.write(`${JSON.stringify({ msg: "embedding rate limit", waitMs: RATE_LIMIT_WAIT_MS })}\n`);
+      await new Promise((resolve) => setTimeout(resolve, RATE_LIMIT_WAIT_MS));
+    }
+  }
+  throw new RateLimitedError("Embedding limit reached");
+}
+
+function ingestErrorMessage(error: unknown): string {
+  if (error instanceof RateLimitedError) return "Embedding limit reached. Wait a minute and click Reindex.";
+  if (error instanceof IngestRejected) return error.message;
+  const raw = error instanceof Error ? error.message : "";
+  return publicErrorMessage(raw, "This file could not be prepared. Click Reindex to try again.");
 }
 
 function consumeEmbeddingFault(produced: number): void {

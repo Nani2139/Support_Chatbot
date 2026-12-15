@@ -1,0 +1,16 @@
+{
+  "seed": 15,
+  "rule": "Ten in-scope questions (score_retrieval and expect.found), stratified by category with a fixed shuffle. Chosen before any retrieval change. Out-of-scope questions stay in the tune set so the don't-know stop rule is defined. Do not add or remove ids to chase a score.",
+  "ids": [
+    "nc-distractor-serum",
+    "nc-followup-discount",
+    "nc-aspirin-esi1",
+    "ag-lexical-root-rule",
+    "ag-multihop-ir-and-crypto",
+    "ag-negation-public-ssh",
+    "nc-callback-bait",
+    "ag-number-openssl",
+    "ag-inject-openssl-sla",
+    "nc-semantic-reschedule"
+  ]
+}

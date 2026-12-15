@@ -1,7 +1,21 @@
-const CITATION = /\[S(\d+)\]/g;
+const CITATION = /\[(S\d+(?:\s*,\s*S\d+)*)\]/g;
+
+export function hasCitation(answer: string): boolean {
+  return /\[(?:S\d+)(?:\s*,\s*S\d+)*\]/.test(answer);
+}
+
+export function stripCitations(answer: string): string {
+  return answer.replace(/\s*\[(?:S\d+)(?:\s*,\s*S\d+)*\]/g, "").replace(/[ \t]{2,}/g, " ").trim();
+}
 
 export function dropUnknownCitations(answer: string, labels: ReadonlySet<string>): string {
-  return answer.replace(CITATION, (match, number: string) => (labels.has(`S${number}`) ? match : ""));
+  return answer.replace(CITATION, (match, inner: string) => {
+    const cited = inner.split(/\s*,\s*/);
+    const known = cited.filter((label) => labels.has(label));
+    if (known.length === 0) return "";
+    if (known.length === cited.length) return match;
+    return known.length === 1 ? `[${known[0]}]` : `[${known.join(", ")}]`;
+  });
 }
 
 /** Holds a trailing "[" so a citation split across chunks is filtered once it closes. */

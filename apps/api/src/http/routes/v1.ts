@@ -2,21 +2,33 @@ import type { FastifyInstance } from "fastify";
 import {
   createOrganization,
   customerInOrg,
+  saveOrgAppearance,
   latestAgentProfile,
+  loginSeededCustomer,
   loginStaff,
   openCustomerSession,
+  publicOrganization,
   saveAgentProfile,
   signSeededCustomer,
 } from "../../auth/accounts.js";
 import { requireAdmin, requirePlatformKey, requireStaff, staffPrincipal } from "../../auth/access.js";
 import {
+  agentDraftRequest,
   agentProfileRequest,
+  appearanceRequest,
   chatSessionRequest,
   createOrgRequest,
   customerParams,
   demoSignRequest,
   loginRequest,
+  publicOrgParams,
+  staffLoginRequest,
 } from "../../auth/requests.js";
+import { draftFromDocuments } from "../../agent/draft-from-documents.js";
+import { eq } from "drizzle-orm";
+import { getDb } from "../../db/client.js";
+import { seedCustomers } from "../../db/seed.js";
+import { org } from "../../db/schema/index.js";
 import type { ServerConfig } from "../../config/server-config.js";
 import { HttpError } from "../http-error.js";
 import { jsonSchema } from "../json-schema.js";
@@ -40,12 +52,28 @@ const staffUserSchema = {
 
 const agentProfileSchema = {
   type: "object",
-  required: ["id", "version", "instructions", "createdAt"],
+  required: ["id", "version", "instructions", "name", "greeting", "tone", "starters", "capabilities", "createdAt"],
   additionalProperties: false,
   properties: {
     id: { type: "string" },
     version: { type: "integer" },
     instructions: { type: "string" },
+    name: { type: "string" },
+    greeting: { type: "string" },
+    tone: { type: "string" },
+    starters: { type: "array", items: { type: "string" }, maxItems: 3 },
+    capabilities: {
+      type: "object",
+      required: ["search", "customer", "orders", "tickets", "handoff"],
+      additionalProperties: false,
+      properties: {
+        search: { type: "boolean" },
+        customer: { type: "boolean" },
+        orders: { type: "boolean" },
+        tickets: { type: "boolean" },
+        handoff: { type: "boolean" },
+      },
+    },
     createdAt: { type: "string" },
   },
 } as const;
@@ -70,23 +98,67 @@ export function registerV1Routes(app: FastifyInstance, config: ServerConfig): vo
       schema: {
         tags: ["auth"],
         summary: "Log in an organization user.",
-        body: jsonSchema(loginRequest),
+        body: jsonSchema(staffLoginRequest),
         response: {
           200: {
             type: "object",
-            required: ["token", "user"],
             additionalProperties: false,
             properties: {
               token: { type: "string" },
               user: staffUserSchema,
+              organizations: {
+                type: "array",
+                items: {
+                  type: "object",
+                  required: ["slug", "name"],
+                  additionalProperties: false,
+                  properties: {
+                    slug: { type: "string" },
+                    name: { type: "string" },
+                  },
+                },
+              },
             },
           },
         },
       },
     },
     async (request) => {
-      const body = parseInput(loginRequest, request.body);
+      const body = parseInput(staffLoginRequest, request.body);
       return loginStaff({ ...body, sessionSecret: requiredSessionSecret(config) });
+    },
+  );
+
+  app.get(
+    "/v1/public/orgs/:slug",
+    {
+      schema: {
+        tags: ["orgs"],
+        summary: "Public storefront config for one organization. Does not list other organizations.",
+        params: jsonSchema(publicOrgParams),
+      },
+    },
+    async (request, reply) => {
+      const params = parseInput(publicOrgParams, request.params);
+      reply.header("cache-control", "no-store");
+      return publicOrganization(params.slug, config.DEMO_MODE);
+    },
+  );
+
+  app.put(
+    "/v1/org/appearance",
+    {
+      preHandler: [requireStaff(config.SESSION_SECRET), requireAdmin()],
+      schema: {
+        tags: ["orgs"],
+        summary: "Save the store colors, theme, and logo. Admin only.",
+        security: [{ bearerAuth: [] }],
+        body: jsonSchema(appearanceRequest),
+      },
+    },
+    async (request) => {
+      const body = parseInput(appearanceRequest, request.body);
+      return saveOrgAppearance(staffPrincipal(request).orgId, body);
     },
   );
 
@@ -227,7 +299,46 @@ export function registerV1Routes(app: FastifyInstance, config: ServerConfig): vo
     },
     async (request) => {
       const body = parseInput(agentProfileRequest, request.body);
-      return saveAgentProfile(staffPrincipal(request), body.instructions);
+      return saveAgentProfile(staffPrincipal(request), body.instructions, body.capabilities, {
+        name: body.name,
+        greeting: body.greeting,
+        tone: body.tone,
+      }, body.starters);
+    },
+  );
+
+  app.post(
+    "/v1/agent-profile/draft",
+    {
+      preHandler: [requireStaff(config.SESSION_SECRET), requireAdmin()],
+      schema: {
+        tags: ["agent"],
+        summary: "Draft instructions or suggested questions from the organization's uploaded documents. Admin only. Does not save.",
+        security: [{ bearerAuth: [] }],
+        body: jsonSchema(agentDraftRequest),
+        response: {
+          200: {
+            type: "object",
+            additionalProperties: false,
+            required: ["instructions", "starters"],
+            properties: {
+              instructions: { type: "string" },
+              starters: { type: "array", items: { type: "string" }, maxItems: 3 },
+            },
+          },
+        },
+      },
+    },
+    async (request) => {
+      const principal = staffPrincipal(request);
+      const body = parseInput(agentDraftRequest, request.body);
+      const draft = await draftFromDocuments({
+        orgId: principal.orgId,
+        kind: body.kind,
+        instructions: body.instructions,
+      });
+      request.log.info({ kind: body.kind }, "agent draft written");
+      return draft;
     },
   );
 
@@ -254,6 +365,39 @@ export function registerV1Routes(app: FastifyInstance, config: ServerConfig): vo
   registerSupportRoutes(app, config);
 
   if (config.DEMO_MODE) {
+    app.post(
+      "/v1/auth/customer-login",
+      {
+        config: { rateLimit: { max: 30, timeWindow: "1 minute" } },
+        schema: {
+          tags: ["auth"],
+          summary: "Log in a seeded customer with the demo password. Registered only when DEMO_MODE is on.",
+          body: jsonSchema(loginRequest),
+        },
+      },
+      async (request) => {
+        const body = parseInput(loginRequest, request.body);
+        return loginSeededCustomer({ ...body, sessionSecret: requiredSessionSecret(config) });
+      },
+    );
+    app.post(
+      "/v1/demo/customers",
+      {
+        preHandler: [requireStaff(config.SESSION_SECRET), requireAdmin()],
+        schema: {
+          tags: ["demo"],
+          summary: "Add named demo customers for the caller's organization. Skips people who already exist. Does not add orders when order status is off.",
+          security: [{ bearerAuth: [] }],
+        },
+      },
+      async (request) => {
+        const principal = staffPrincipal(request);
+        const rows = await getDb().select({ slug: org.slug }).from(org).where(eq(org.id, principal.orgId));
+        const slug = rows[0]?.slug;
+        if (!slug) throw new HttpError(404, "Organization not found");
+        return seedCustomers(slug);
+      },
+    );
     app.post(
       "/v1/demo/sign",
       {

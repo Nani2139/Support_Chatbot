@@ -1,6 +1,7 @@
 import { runCustomerTurn } from "./agent/customer-turn.js";
 import { completeWithFallback } from "./agent/fallback-completion.js";
 import { loadLlmConfig } from "./config/llm-config.js";
+import { loadLocalEnv } from "./config/load-local-env.js";
 import { GeminiChatClient } from "./llm/gemini-chat-client.js";
 import { GeminiEmbeddingClient } from "./llm/gemini-embedding-client.js";
 import { GroqChatClient } from "./llm/groq-chat-client.js";
@@ -17,8 +18,8 @@ function redact(error: unknown): string {
   const groqPrefix = ["gs", "k_"].join("");
   const geminiPrefix = ["AI", "za"].join("");
   return raw
-    .replace(new RegExp(\`\${groqPrefix}[A-Za-z0-9]+\`, "g"), "[redacted]")
-    .replace(new RegExp(\`\${geminiPrefix}[0-9A-Za-z_-]+\`, "g"), "[redacted]")
+    .replace(new RegExp(`${groqPrefix}[A-Za-z0-9]+`, "g"), "[redacted]")
+    .replace(new RegExp(`${geminiPrefix}[0-9A-Za-z_-]+`, "g"), "[redacted]")
     .slice(0, 400);
 }
 
@@ -88,6 +89,7 @@ function logToolActivity(messages: readonly ChatMessage[]): void {
 }
 
 async function main(): Promise<void> {
+  loadLocalEnv();
   const config = loadLlmConfig();
   console.log(
     `models: chat=${config.groqModel} fallback=${config.fallbackModel} embedding=${config.embeddingModel}`,

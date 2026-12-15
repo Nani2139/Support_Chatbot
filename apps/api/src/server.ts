@@ -1,7 +1,9 @@
 import { buildApp } from "./app.js";
+import { startBackgroundWorkers } from "./background.js";
+import { loadLocalEnv } from "./config/load-local-env.js";
 import { loadServerConfig } from "./config/server-config.js";
-import { closeSummaryQueue } from "./chat/summary.js";
-import { closeIngestQueue } from "./ingest/enqueue.js";
+
+loadLocalEnv();
 import { closeConversationLock } from "./infra/conversation-lock.js";
 import { createPostgresProbe } from "./infra/postgres.js";
 import { createRedisProbe } from "./infra/redis.js";
@@ -17,15 +19,16 @@ const app = await buildApp({
   },
 });
 
+if (config.DATABASE_URL) await postgres.check();
+const closeWorkers = await startBackgroundWorkers(config);
 let shuttingDown = false;
 
 async function shutdown(signal: string): Promise<void> {
   if (shuttingDown) return;
   shuttingDown = true;
   app.log.info({ signal }, "shutting down");
+  await closeWorkers();
   await app.close();
-  await closeIngestQueue();
-  await closeSummaryQueue();
   await closeConversationLock();
   await postgres.close();
   await redis.close();

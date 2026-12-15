@@ -1,5 +1,12 @@
 import { sql } from "drizzle-orm";
-import { check, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { check, jsonb, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+
+export interface StoredAppearance {
+  mainColor: string;
+  highlightColor: string;
+  theme: "light" | "dark";
+  logoDataUrl: string | null;
+}
 import { createdAtColumn, idColumn } from "./columns.js";
 
 export const org = pgTable(
@@ -10,6 +17,7 @@ export const org = pgTable(
     name: text("name").notNull(),
     widgetKey: text("widget_key").notNull(),
     identitySecret: text("identity_secret").notNull(),
+    appearance: jsonb("appearance").$type<StoredAppearance>(),
     createdAt: createdAtColumn(),
   },
   (table) => [

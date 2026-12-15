@@ -1,5 +1,5 @@
 import { and, eq } from "drizzle-orm";
-import { conversation, escalation } from "../db/schema/index.js";
+import { conversation, customer, escalation } from "../db/schema/index.js";
 import { isUniqueViolation } from "../db/pg-error.js";
 import { withTenant } from "../db/with-tenant.js";
 import type { Tool } from "./tool.js";
@@ -29,6 +29,9 @@ export function createEscalationTool(scope: { orgId: string; conversationId: str
     async execute(argumentsJson: string): Promise<string> {
       const args = readArgs(argumentsJson);
       if (!args) return JSON.stringify({ ok: false, code: "INVALID_ARGUMENTS", retryable: true });
+      if (await guestNeedsEmail(scope.orgId, scope.conversationId)) {
+        return JSON.stringify({ ok: false, code: "EMAIL_REQUIRED", retryable: false });
+      }
       const existing = await openEscalation(scope.orgId, scope.conversationId);
       if (existing) {
         await markEscalated(scope.orgId, scope.conversationId);
@@ -65,6 +68,19 @@ export function createEscalationTool(scope: { orgId: string; conversationId: str
       }
     },
   };
+}
+
+async function guestNeedsEmail(orgId: string, conversationId: string): Promise<boolean> {
+  const rows = await withTenant(orgId, (tx) =>
+    tx
+      .select({ guest: customer.guest, email: customer.email })
+      .from(conversation)
+      .innerJoin(customer, eq(conversation.customerId, customer.id))
+      .where(eq(conversation.id, conversationId))
+      .limit(1),
+  );
+  const row = rows[0];
+  return Boolean(row?.guest && !row.email);
 }
 
 async function openEscalation(orgId: string, conversationId: string): Promise<string | null> {

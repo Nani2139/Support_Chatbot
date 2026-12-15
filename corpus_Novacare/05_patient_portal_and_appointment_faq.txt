@@ -1,0 +1,35 @@
+NOVACARE HEALTH & DIAGNOSTICS — PATIENT PORTAL & APPOINTMENT OPERATIONS FAQ (DOC-NC-005)
+Version: 3.1 | Owner: Patient Experience & Digital Health Ops | Classification: Public / Patient-Facing
+======================================================================================================
+
+1. APPOINTMENT BOOKING, RESCHEDULING & CANCELLATION RULES
+---------------------------------------------------------
+- Standard Outpatient & Telehealth Slots: Bookable up to 45 days in advance via Patient Portal or Mobile App.
+- Rescheduling Window: Free unlimited rescheduling up to 4 hours prior to the scheduled slot.
+- Late Cancellation / No-Show Fee: Cancellations within 4 hours of consultation incur a INR 250 / $15 administrative fee (waived automatically for verified medical emergencies or ESI-1/ESI-2 escalations).
+- Provider Delay SLA: If a clinician is delayed > 15 minutes on a video visit, patients receive an automatic SMS/push alert with a one-tap option to switch to the next available on-duty physician or receive a full refund.
+
+2. HOME SAMPLE COLLECTION (PHLEBOTOMY) LOGISTICS
+------------------------------------------------
+- Service Hours: 06:00 AM to 08:00 PM local time, 7 days a week.
+- Fasting Slot Priority: 06:00 AM – 09:30 AM slots are reserved primarily for 10–12 hour fasting panels (Lipid Profile, Fasting Glucose, Insulin, Iron Studies).
+- Barcode Chain-of-Custody: Every phlebotomist scans the patient's pre-printed 2D barcode vacutainer label at the doorstep in front of the patient before draw; temperature-logged bio-transport boxes maintain 2°C–8°C during transit to the central lab.
+- Rescheduling Home Draw: Free up to 2 hours before the 60-minute arrival window.
+
+3. DIGITAL REPORTS, CRITICAL VALUE ALERTS & PORTAL ACCESS
+---------------------------------------------------------
+- Report Delivery: PDF reports with reference-range flags (Low / Normal / High / Critical) are published to the Patient Portal and emailed as password-protected PDFs (Password format: first 4 letters of patient first name in UPPERCASE + DDMM of birth).
+- Critical Value Callback: Any life-threatening lab value (e.g., Troponin-I > 0.40 ng/mL, Potassium > 6.2 mEq/L, Glucose < 45 mg/dL, Hemoglobin < 6.5 g/dL) triggers an immediate phone call from the on-duty Pathologist to both the ordering physician and the patient within 30 minutes of analytical verification.
+- Medical Records Export: Patients can download FHIR R4 JSON bundles or consolidated PDF visit summaries anytime under Portal > Health Records > Export.
+
+4. TELEHEALTH TECHNICAL REQUIREMENTS & PRIVACY
+----------------------------------------------
+- Supported Browsers/Devices: Chrome 118+, Safari 17+, Edge 118+, iOS 16+, Android 12+; minimum 2 Mbps symmetric bandwidth.
+- Audio/Video Encryption: End-to-end WebRTC DTLS-SRTP media encryption; video consultations are NEVER recorded unless explicit clinical procedure consent is captured in writing.
+- Prescription Validity: Digital e-Rx signed with clinician's verifiable registration ID (NMC/State Medical Council or NPI) and SHA-256 QR seal. Schedule X narcotics are strictly excluded from telehealth prescribing and require in-person evaluation.
+
+5. BILLING, REFUNDS & INSURANCE DESK ESCALATION
+-----------------------------------------------
+- Refund SLA: Cancelled prepaid appointments or duplicate charges are refunded to the original payment method within 5–7 business days.
+- Cashless Pre-Authorization Desk: Available 24/7 for planned surgical admissions and high-cost imaging (MRI/CT/PET-CT); submit policy card + ID proof at least 48 hours prior to elective procedures.
+- Support Escalation: Use in-chat "Speak to Care Coordinator" for urgent slot changes, critical lab callbacks, or insurance pre-auth disputes.

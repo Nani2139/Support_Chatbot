@@ -9,6 +9,11 @@ export interface ToolCall {
   id: string;
   name: string;
   argumentsJson: string;
+  /**
+   * Gemini attaches this to its own function call and rejects the next request
+   * without it. Not customer-facing. Absent for Groq calls.
+   */
+  thoughtSignature?: string;
 }
 
 export interface SystemMessage {
@@ -47,6 +52,7 @@ export interface ChatRequest {
   messages: ChatMessage[];
   tools?: ToolDefinition[];
   maxCompletionTokens?: number;
+  signal?: AbortSignal;
 }
 
 export interface ChatClient {

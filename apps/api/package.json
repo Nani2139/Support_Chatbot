@@ -14,6 +14,11 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/db/migrate.ts",
     "db:seed": "tsx src/db/run-seed.ts",
+    "seed:customers": "tsx src/db/seed-customers.ts",
+    "seed:aegis": "tsx src/db/seed-aegis.ts",
+    "seed:nova-care": "tsx src/db/seed-nova-care.ts",
+    "eval:answer": "tsx src/eval-answer.ts",
+    "verify:handover": "tsx src/verify-handover.ts",
     "verify:llm": "tsx src/verify-llm.ts",
     "verify:tenant": "tsx src/db/verify-tenant-isolation.ts",
     "verify:auth": "tsx src/auth/verify-roles.ts",
@@ -21,7 +26,9 @@
     "verify:retrieval": "tsx src/verify-retrieval.ts",
     "verify:ingest": "tsx src/verify-ingest.ts",
     "verify:chat": "tsx src/verify-chat.ts",
-    "verify:scenarios": "tsx src/verify-scenarios.ts"
+    "verify:scenarios": "tsx src/verify-scenarios.ts",
+    "verify:scope": "tsx src/verify-org-scope.ts",
+    "test": "tsx --test src/agent/tool-loop.test.ts src/config/llm-env.test.ts"
   },
   "dependencies": {
     "@fastify/cors": "^11.4.3",

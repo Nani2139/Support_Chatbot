@@ -28,9 +28,9 @@ export function inspectUpload(bytes: Buffer): UploadKind {
   }
 }
 
-export async function extractChunks(bytes: Buffer, kind: UploadKind): Promise<TextChunk[]> {
+export async function extractChunks(bytes: Buffer, kind: UploadKind, filename = "Document"): Promise<TextChunk[]> {
   const pages = kind === "pdf" ? await pdfPages(bytes) : utf8Pages(bytes);
-  const chunks = chunkPages(pages);
+  const chunks = chunkPages(pages, filename);
   if (chunks.length === 0) throw new IngestRejected("The file has no text");
   return chunks;
 }

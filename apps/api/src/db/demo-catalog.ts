@@ -8,7 +8,25 @@ export interface DemoOrder {
 export interface DemoCustomer {
   email: string;
   name: string;
-  orders: readonly DemoOrder[];
+  orders?: readonly DemoOrder[];
+}
+
+/** Named demo customers by store slug. These records have no orders. */
+const demoCustomersBySlug: Readonly<Record<string, readonly DemoCustomer[]>> = {
+  agentik: [
+    { email: "arjun@agentik.com", name: "Arjun Rao" },
+    { email: "neha@agentik.com", name: "Neha Sharma" },
+    { email: "kiran@agentik.com", name: "Kiran Das" },
+  ],
+  "nova-care": [
+    { email: "priya@novacare.test", name: "Priya Nair" },
+    { email: "rahul@novacare.test", name: "Rahul Verma" },
+    { email: "sana@novacare.test", name: "Sana Sheikh" },
+  ],
+};
+
+export function demoCustomersFor(slug: string): readonly DemoCustomer[] {
+  return demoCustomersBySlug[slug] ?? [];
 }
 
 export interface DemoOrg {
@@ -20,64 +38,9 @@ export interface DemoOrg {
   memberEmail: string;
   knowledgeBase: string;
   instructions: string;
+  starters: readonly string[];
   customers: readonly DemoCustomer[];
 }
 
-export const demoOrgs: readonly DemoOrg[] = [
-  {
-    slug: "shopsetu",
-    name: "ShopSetu",
-    widgetKey: "wk_shopsetu_demo",
-    identitySecret: "shopsetu-identity-demo",
-    adminEmail: "admin@shopsetu.test",
-    memberEmail: "member@shopsetu.test",
-    knowledgeBase: "Help center",
-    instructions: [
-      "You are the ShopSetu support agent for consumer electronics.",
-      "Be brief and direct.",
-      "Return policy: unopened items can be returned within 7 days of delivery. Opened electronics are replaced only when they are defective.",
-      "Never invent an order status. Use the order tools.",
-      "If you cannot resolve the request, say you will escalate it.",
-    ].join(" "),
-    customers: [
-      {
-        email: "ravi@shopsetu.test",
-        name: "Ravi Kumar",
-        orders: [{ orderNumber: "SS-10001", status: "shipped" }],
-      },
-      {
-        email: "meera@shopsetu.test",
-        name: "Meera Iyer",
-        orders: [{ orderNumber: "SS-10002", status: "processing" }],
-      },
-    ],
-  },
-  {
-    slug: "swadesh-threads",
-    name: "Swadesh Threads",
-    widgetKey: "wk_swadesh_threads_demo",
-    identitySecret: "swadesh-threads-identity-demo",
-    adminEmail: "admin@swadesh.test",
-    memberEmail: "member@swadesh.test",
-    knowledgeBase: "Help center",
-    instructions: [
-      "You are the Swadesh Threads support agent for ethnic wear.",
-      "Be warm and unhurried.",
-      "Return policy: unworn items with tags can be exchanged within 15 days. Stitched or washed garments are final sale.",
-      "Never invent an order status. Use the order tools.",
-      "If you cannot resolve the request, say you will escalate it.",
-    ].join(" "),
-    customers: [
-      {
-        email: "ananya@swadesh.test",
-        name: "Ananya Das",
-        orders: [{ orderNumber: "SWT-20001", status: "delivered" }],
-      },
-      {
-        email: "kabir@swadesh.test",
-        name: "Kabir Shah",
-        orders: [{ orderNumber: "SWT-20002", status: "shipped" }],
-      },
-    ],
-  },
-];
+/** Stores are created from the organization form. Nothing is seeded. */
+export const demoOrgs: readonly DemoOrg[] = [];

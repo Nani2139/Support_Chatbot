@@ -12,7 +12,7 @@ export function createKnowledgeSearchTool(scope: {
     definition: {
       name: SEARCH_KNOWLEDGE_BASE,
       description:
-        "Search this organization's help documents. Use this before answering a policy or product question.",
+        "Search this organization's uploaded documents before answering a factual question. Documents can include policies, products, and other uploaded material.",
       strict: true,
       parameters: {
         type: "object",
@@ -37,6 +37,7 @@ export function createKnowledgeSearchTool(scope: {
         found: true,
         sources: result.sources.map((source) => ({
           label: source.label,
+          document_name: source.documentName,
           content: source.content,
           page_number: source.pageNumber,
         })),

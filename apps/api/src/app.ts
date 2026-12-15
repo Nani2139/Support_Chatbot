@@ -69,7 +69,10 @@ export async function buildApp(options: {
       },
     },
   });
-  await app.register(cors, { origin: options.config.CORS_ORIGIN });
+  await app.register(cors, {
+    origin: options.config.CORS_ORIGIN,
+    methods: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"],
+  });
   await app.register(rateLimit, {
     global: true,
     max: 300,

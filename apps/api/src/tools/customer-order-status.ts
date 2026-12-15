@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { customerOrder } from "../db/schema/index.js";
 import { withTenant } from "../db/with-tenant.js";
 import { GET_ORDER_STATUS, readOrderNumber } from "./order-status.js";
@@ -35,7 +35,7 @@ export function createCustomerOrderTool(scope: { orgId: string; customerId: stri
           .where(
             and(
               eq(customerOrder.customerId, scope.customerId),
-              eq(customerOrder.orderNumber, orderNumber),
+              sql`lower(${customerOrder.orderNumber}) = lower(${orderNumber})`,
             ),
           ),
       );

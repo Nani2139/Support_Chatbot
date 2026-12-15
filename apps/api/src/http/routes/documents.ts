@@ -11,6 +11,7 @@ import { uploadDocument } from "../../ingest/upload-document.js";
 import { GeminiEmbeddingClient } from "../../llm/gemini-embedding-client.js";
 import { searchKnowledge } from "../../retrieval/vector-search.js";
 import { HttpError } from "../http-error.js";
+import { publicErrorMessage } from "../public-message.js";
 import { jsonSchema } from "../json-schema.js";
 import { parseInput } from "../parse-body.js";
 
@@ -69,7 +70,14 @@ export function registerDocumentRoutes(app: FastifyInstance, config: ServerConfi
           .from(document)
           .where(eq(document.kbId, params.kbId)),
       );
-      return { documents };
+      return {
+        documents: documents.map((row) => ({
+          ...row,
+          error: row.error
+            ? publicErrorMessage(row.error, "This file could not be prepared. Click Reindex to try again.")
+            : null,
+        })),
+      };
     },
   );
 

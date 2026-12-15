@@ -9,9 +9,15 @@
     "dev": "pnpm --filter @support-agent/api dev",
     "dev:worker": "pnpm --filter @support-agent/api dev:worker",
     "build": "pnpm --filter @support-agent/shared build && pnpm --filter @support-agent/api build",
+    "test": "pnpm --filter @support-agent/api test",
     "typecheck": "pnpm --filter @support-agent/shared build && pnpm -r --filter !@support-agent/shared typecheck",
     "db:migrate": "pnpm --filter @support-agent/api db:migrate",
     "db:seed": "pnpm --filter @support-agent/api db:seed",
+    "seed:customers": "pnpm --filter @support-agent/api seed:customers",
+    "seed:aegis": "pnpm --filter @support-agent/api seed:aegis",
+    "seed:nova-care": "pnpm --filter @support-agent/api seed:nova-care",
+    "eval:answer": "pnpm --filter @support-agent/api eval:answer",
+    "eval:rag": "ln -sfn ../../apps/api/node_modules evals/rag/node_modules && pnpm --filter @support-agent/api exec tsx ../../evals/rag/src/run.ts",
     "verify:llm": "pnpm --filter @support-agent/api verify:llm",
     "verify:tenant": "pnpm --filter @support-agent/api verify:tenant",
     "verify:auth": "pnpm --filter @support-agent/api verify:auth",
@@ -19,6 +25,7 @@
     "verify:retrieval": "pnpm --filter @support-agent/api verify:retrieval",
     "verify:ingest": "pnpm --filter @support-agent/api verify:ingest",
     "verify:chat": "pnpm --filter @support-agent/api verify:chat",
-    "verify:scenarios": "pnpm --filter @support-agent/api verify:scenarios"
+    "verify:scenarios": "pnpm --filter @support-agent/api verify:scenarios",
+    "verify:scope": "pnpm --filter @support-agent/api verify:scope"
   }
 }

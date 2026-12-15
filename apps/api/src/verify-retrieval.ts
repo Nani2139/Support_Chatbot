@@ -165,10 +165,10 @@ function assertFusion(): void {
   const expected = 1 / 61 + 1 / 62;
   const winner = fused[0];
   if (!winner || Math.abs(winner.score - expected) > 1e-9) throw new Error("rrf score mismatch");
-  if (!passesRelevance(0.36, 1) || !passesRelevance(0.5, null) || !passesRelevance(0.35, 3)) {
+  if (!passesRelevance(0.63, null, 1) || !passesRelevance(0.55, 1, 4) || !passesRelevance(0.9, 1, 2)) {
     throw new Error("relevance gate rejected a passing score");
   }
-  if (passesRelevance(0.36, null) || passesRelevance(0.2, 1) || passesRelevance(0.49, 4)) {
+  if (passesRelevance(0.9, 1, null) || passesRelevance(0.62, null, 1) || passesRelevance(0.54, 1, 1)) {
     throw new Error("relevance gate accepted a weak score");
   }
   console.log("rrf: shared hit ranks first");

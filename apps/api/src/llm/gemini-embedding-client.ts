@@ -1,4 +1,5 @@
 import { GoogleGenAI } from "@google/genai";
+import { RateLimitedError } from "./errors.js";
 import type { EmbeddingClient, EmbeddingRequest } from "./types.js";
 import { l2Normalize } from "./vector.js";
 
@@ -16,14 +17,20 @@ export class GeminiEmbeddingClient implements EmbeddingClient {
   }
 
   async embed(request: EmbeddingRequest): Promise<number[][]> {
-    const response = await this.ai.models.embedContent({
-      model: this.options.model,
-      contents: request.texts,
-      config: {
-        taskType: request.taskType,
-        outputDimensionality: this.options.dimensions,
-      },
-    });
+    let response;
+    try {
+      response = await this.ai.models.embedContent({
+        model: this.options.model,
+        contents: request.texts,
+        config: {
+          taskType: request.taskType,
+          outputDimensionality: this.options.dimensions,
+        },
+      });
+    } catch (error) {
+      if (isEmbeddingRateLimit(error)) throw new RateLimitedError("Embedding limit reached");
+      throw error;
+    }
     const embeddings = response.embeddings ?? [];
     if (embeddings.length !== request.texts.length) {
       throw new Error(`Expected ${request.texts.length} embeddings, received ${embeddings.length}`);
@@ -41,4 +48,12 @@ export class GeminiEmbeddingClient implements EmbeddingClient {
       return l2Normalize(values);
     });
   }
+}
+
+function isEmbeddingRateLimit(error: unknown): boolean {
+  if (typeof error === "object" && error !== null && "status" in error && (error as { status: unknown }).status === 429) {
+    return true;
+  }
+  const message = error instanceof Error ? error.message : "";
+  return message.includes("Quota exceeded") || message.includes("RESOURCE_EXHAUSTED") || message.includes('"code":429');
 }

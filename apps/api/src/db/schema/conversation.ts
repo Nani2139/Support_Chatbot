@@ -4,6 +4,7 @@ import {
   check,
   index,
   integer,
+  jsonb,
   pgTable,
   primaryKey,
   text,
@@ -16,6 +17,18 @@ import { customer, customerOrder } from "./commerce.js";
 import { tenantIsolationPolicy } from "./tenant.js";
 
 const OPEN_TICKET_ORDER = sql.raw("'00000000-0000-0000-0000-000000000000'::uuid");
+
+export interface StoredCitation {
+  label: string;
+  documentName: string;
+  pageNumber: number | null;
+  snippet: string;
+}
+
+export interface StoredActivity {
+  tools: { name: string; detail: string }[];
+  orders: { orderNumber: string; status: string }[];
+}
 
 export const conversation = pgTable(
   "conversation",
@@ -53,6 +66,8 @@ export const message = pgTable(
     clientMessageId: text("client_message_id").notNull(),
     role: text("role").notNull(),
     content: text("content").notNull(),
+    citations: jsonb("citations").$type<StoredCitation[]>().notNull().default(sql`'[]'::jsonb`),
+    activity: jsonb("activity").$type<StoredActivity>().notNull().default(sql`'{"tools":[],"orders":[]}'::jsonb`),
     createdAt: createdAtColumn(),
   },
   (table) => [
@@ -60,7 +75,7 @@ export const message = pgTable(
     uniqueIndex("message_conversation_seq").on(table.conversationId, table.seq),
     uniqueIndex("message_conversation_client").on(table.conversationId, table.clientMessageId),
     check("message_seq", sql`${table.seq} >= 1`),
-    check("message_role", sql`${table.role} in ('user', 'assistant', 'system')`),
+    check("message_role", sql`${table.role} in ('user', 'assistant', 'system', 'human-agent')`),
     tenantIsolationPolicy("message"),
   ],
 ).enableRLS();
