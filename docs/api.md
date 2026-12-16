@@ -37,7 +37,7 @@ content-type: application/json
 
 {
   "name": "Agentik",
-  "adminEmail": "admin@aegis.example",
+  "adminEmail": "admin@agentik.example",
   "adminPassword": "choose-a-long-password"
 }
 ```
@@ -51,7 +51,7 @@ content-type: application/json
   },
   "admin": {
     "id": "6c1b1a2e-1111-4444-8888-aaaaaaaaaaaa",
-    "email": "admin@aegis.example",
+    "email": "admin@agentik.example",
     "role": "admin"
   },
   "widgetKey": "wk_example_widget_key",
@@ -69,7 +69,7 @@ content-type: application/json
 
 {
   "orgSlug": "agentik",
-  "email": "admin@aegis.example",
+  "email": "admin@agentik.example",
   "password": "choose-a-long-password"
 }
 ```
@@ -81,7 +81,7 @@ content-type: application/json
     "id": "6c1b1a2e-1111-4444-8888-aaaaaaaaaaaa",
     "orgId": "bdf1242f-0f10-480e-9a65-cab98d3df915",
     "orgSlug": "agentik",
-    "email": "admin@aegis.example",
+    "email": "admin@agentik.example",
     "role": "admin"
   }
 }
@@ -404,7 +404,7 @@ content-type: application/json
 
 {
   "instructions": "You answer only from Agentik security policies. If a fact is not in the documents, say you do not know.",
-  "name": "Aegis",
+  "name": "Agentik",
   "greeting": "Ask me about our security policies.",
   "tone": "direct",
   "starters": ["Where is forensic evidence stored?", "What is the critical patch window?"],
@@ -423,7 +423,7 @@ content-type: application/json
   "id": "aa11bb22-8888-4444-8888-222222222222",
   "version": 2,
   "instructions": "You answer only from Agentik security policies. If a fact is not in the documents, say you do not know.",
-  "name": "Aegis",
+  "name": "Agentik",
   "greeting": "Ask me about our security policies.",
   "tone": "direct",
   "starters": ["Where is forensic evidence stored?", "What is the critical patch window?"],
