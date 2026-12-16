@@ -1,5 +1,8 @@
 import { eq } from "drizzle-orm";
+import { loadLocalEnv } from "../config/load-local-env.js";
 import { closeDb, getPool } from "./client.js";
+
+loadLocalEnv();
 import { demoOrgs } from "./demo-catalog.js";
 import { isRlsViolation } from "./pg-error.js";
 import { agentProfile, customer, customerOrder } from "./schema/index.js";

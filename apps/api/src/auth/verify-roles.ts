@@ -1,5 +1,8 @@
 import type { LightMyRequestResponse } from "fastify";
+import { loadLocalEnv } from "../config/load-local-env.js";
 import { buildApp } from "../app.js";
+
+loadLocalEnv();
 import { loadServerConfig, type ServerConfig } from "../config/server-config.js";
 import { closeDb } from "../db/client.js";
 import { demoOrgs, DEMO_PASSWORD } from "../db/demo-catalog.js";
@@ -139,7 +142,7 @@ async function verifyRoles(
       throw new Error("create org omitted widget credentials");
     }
   }
-  const createdAdmin = await expectLogin(app, "role-check-org", "admin@role-check.test", "role-check-password");
+  const createdAdmin = await expectLogin(app, "role-check", "admin@role-check.test", "role-check-password");
   if (createdAdmin.user.role !== "admin") throw new Error("created organization admin could not log in");
   console.log(`create org: PASS status=${created.status}`);
 

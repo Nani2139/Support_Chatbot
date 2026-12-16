@@ -1,6 +1,9 @@
 import { eq } from "drizzle-orm";
 import type { LightMyRequestResponse } from "fastify";
+import { loadLocalEnv } from "./config/load-local-env.js";
 import { buildApp } from "./app.js";
+
+loadLocalEnv();
 import { loadServerConfig } from "./config/server-config.js";
 import { closeDb, getPool } from "./db/client.js";
 import { customer, message } from "./db/schema/index.js";
