@@ -47,10 +47,15 @@ export async function processIngestJob(job: {
   attemptsMade: number;
   attempts?: number;
   uploadDir?: string;
+  embeddings?: EmbeddingClient;
 }): Promise<void> {
   const attempts = job.attempts ?? INGEST_ATTEMPTS;
   try {
-    await ingestDocument(job.data, job.uploadDir ?? (process.env.UPLOAD_DIR?.trim() || "data/uploads"));
+    await ingestDocument(
+      job.data,
+      job.uploadDir ?? (process.env.UPLOAD_DIR?.trim() || "data/uploads"),
+      job.embeddings,
+    );
   } catch (error) {
     if (error instanceof IngestSkipped) return;
     const lastAttempt = job.attemptsMade + 1 >= attempts;
@@ -64,7 +69,11 @@ export async function processIngestJob(job: {
   }
 }
 
-async function ingestDocument(data: IngestJobData, uploadDir: string): Promise<void> {
+async function ingestDocument(
+  data: IngestJobData,
+  uploadDir: string,
+  embeddings?: EmbeddingClient,
+): Promise<void> {
   const claimed = await withTenant(data.orgId, (tx) =>
     tx
       .update(document)
@@ -114,7 +123,7 @@ async function ingestDocument(data: IngestJobData, uploadDir: string): Promise<v
     prepared.map((chunk) => chunk.contentHash),
   );
   const missing = prepared.filter((chunk) => !reused.has(chunk.contentHash));
-  const embedded = await embedMissing(missing.map((chunk) => chunk.embedText));
+  const embedded = await embedMissing(missing.map((chunk) => chunk.embedText), embeddings);
   const vectors = prepared.map((chunk) => {
     const existing = reused.get(chunk.contentHash);
     if (existing) return existing;
@@ -195,14 +204,14 @@ async function reusedEmbeddings(orgId: string, hashes: string[]): Promise<Map<st
   return found;
 }
 
-async function embedMissing(texts: string[]): Promise<Map<string, number[]>> {
+async function embedMissing(texts: string[], embeddings?: EmbeddingClient): Promise<Map<string, number[]>> {
   const vectors = new Map<string, number[]>();
   if (texts.length === 0) return vectors;
-  const embeddings = embeddingClient();
+  const client = embeddings ?? embeddingClient();
   const unique = [...new Set(texts)];
   for (let start = 0; start < unique.length; start += EMBED_BATCH) {
     const batch = unique.slice(start, start + EMBED_BATCH);
-    const embedded = await embedBatch(embeddings, batch);
+    const embedded = await embedBatch(client, batch);
     batch.forEach((text, index) => {
       const vector = embedded[index];
       if (!vector) throw new Error("Embedding response was short");

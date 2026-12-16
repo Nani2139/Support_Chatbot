@@ -28,7 +28,7 @@
     "verify:chat": "tsx src/verify-chat.ts",
     "verify:scenarios": "tsx src/verify-scenarios.ts",
     "verify:scope": "tsx src/verify-org-scope.ts",
-    "test": "tsx --test src/agent/tool-loop.test.ts src/config/llm-env.test.ts src/retrieval/relevance.test.ts"
+    "test": "tsx --test src/agent/tool-loop.test.ts src/config/llm-env.test.ts src/retrieval/relevance.test.ts src/integration/tenant-ticket-ingest.test.ts"
   },
   "dependencies": {
     "@fastify/cors": "^11.4.3",
