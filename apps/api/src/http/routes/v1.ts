@@ -131,6 +131,20 @@ export function registerV1Routes(app: FastifyInstance, config: ServerConfig): vo
   );
 
   app.get(
+    "/v1/public/demo",
+    {
+      schema: {
+        tags: ["orgs"],
+        summary: "Whether demo customer login is enabled. Does not return secrets.",
+      },
+    },
+    async (_request, reply) => {
+      reply.header("cache-control", "no-store");
+      return { enabled: config.DEMO_MODE };
+    },
+  );
+
+  app.get(
     "/v1/public/orgs/:slug",
     {
       schema: {

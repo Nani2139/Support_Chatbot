@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
 import { api } from "../../../lib/api";
+import { DEMO_PASSWORD } from "../../../lib/demo";
 import { shownError } from "../../../lib/errors";
 import { loadCustomer, saveCustomer } from "../../../lib/session";
 
@@ -25,10 +26,19 @@ interface PublicOrg {
 }
 
 export default function CustomerLoginPage() {
+  return (
+    <Suspense fallback={<main className="signin-single"><section className="card"><h1>Sign in</h1><p className="hint">Opening sign in…</p></section></main>}>
+      <CustomerLoginForm />
+    </Suspense>
+  );
+}
+
+function CustomerLoginForm() {
   const params = useParams<{ slug: string }>();
+  const search = useSearchParams();
   const slug = typeof params.slug === "string" ? params.slug : "";
   const router = useRouter();
-  const [storeName, setStoreName] = useState("");
+  const [orgName, setOrgName] = useState("");
   const [brand, setBrand] = useState("#0e746c");
   const [logo, setLogo] = useState<string | null>(null);
   const [theme, setTheme] = useState<"light" | "dark">("light");
@@ -45,11 +55,17 @@ export default function CustomerLoginPage() {
       router.replace(`/${slug}`);
       return;
     }
+    const prefilled = search.get("email")?.trim() ?? "";
+    if (prefilled) {
+      setEmail(prefilled);
+      setPassword(DEMO_PASSWORD);
+    }
     let cancelled = false;
     void api<PublicOrg>(`/v1/public/orgs/${slug}`)
       .then((org) => {
         if (cancelled) return;
-        setStoreName(org.name);
+        setOrgName(org.name);
+        if (org.name) document.title = org.name;
         if (org.appearance?.mainColor) setBrand(org.appearance.mainColor);
         setLogo(org.appearance?.logoDataUrl ?? null);
         setTheme(org.appearance?.theme === "dark" ? "dark" : "light");
@@ -60,7 +76,7 @@ export default function CustomerLoginPage() {
     return () => {
       cancelled = true;
     };
-  }, [slug, router]);
+  }, [slug, router, search]);
 
   async function signIn() {
     setBusy(true);
@@ -89,7 +105,7 @@ export default function CustomerLoginPage() {
     return (
       <main className="signin-single">
         <section className="card">
-          <h1>Store not found</h1>
+          <h1>Organization not found</h1>
         </section>
       </main>
     );
@@ -99,7 +115,7 @@ export default function CustomerLoginPage() {
     <main className={`signin-single${theme === "dark" ? " theme-dark" : ""}`} style={{ ["--navy" as string]: brand, ["--teal" as string]: brand }}>
       <section className="card">
         {logo ? <img className="rail-logo" src={logo} alt="" /> : null}
-        <h1>{storeName || "Sign in"}</h1>
+        <h1>{orgName || "Sign in"}</h1>
         <p className="hint">Customer sign in</p>
         <form className="stack" onSubmit={(event) => { event.preventDefault(); void signIn(); }}>
           <label>

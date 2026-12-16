@@ -58,7 +58,7 @@ export default function DocumentsPage() {
   async function onFiles(files: FileList | File[]) {
     if (!staff || !admin) return;
     if (!kb) {
-      setProblems(["This store has no document library yet. Refresh the page and try again."]);
+      setProblems(["This organization has no document library yet. Refresh the page and try again."]);
       return;
     }
     const next: string[] = [];
@@ -114,7 +114,7 @@ export default function DocumentsPage() {
       <h1>Help documents</h1>
       <p className="hint">The assistant answers only from documents that are ready.</p>
       {!admin && staff ? <p className="banner muted">You can view documents and the inbox. Ask an admin to make changes.</p> : null}
-      {loaded && !kb ? <p className="banner error">This store has no document library yet. Refresh the page and try again.</p> : null}
+      {loaded && !kb ? <p className="banner error">This organization has no document library yet. Refresh the page and try again.</p> : null}
       {problems.map((problem) => <p key={problem} className={problem.includes("already") ? "banner warn" : "banner error"}>{problem}</p>)}
       {loaded && documents.length === 0 ? (
         <div className="card">

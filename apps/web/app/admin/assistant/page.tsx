@@ -115,7 +115,7 @@ export default function AssistantPage() {
         token: staff.token,
         method: "POST",
       });
-      setSaved(result.created === 0 ? "Demo customers are already in this store." : `Added ${result.created} demo customers.`);
+      setSaved(result.created === 0 ? "Demo customers are already in this organization." : `Added ${result.created} demo customers.`);
     } catch (cause) {
       setProblem(shownError(cause, "Could not add demo data"));
     }
@@ -192,7 +192,7 @@ export default function AssistantPage() {
               </button>
             ) : null}
           </div>
-          <p className="hint">Shown when a customer opens a new chat. Each store has its own. You can type these yourself.</p>
+          <p className="hint">Shown when a customer opens a new chat. Each organization has its own. You can type these yourself.</p>
           <div className="starter-row">
             {starters.map((question, index) => (
               <input

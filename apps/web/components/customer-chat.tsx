@@ -138,7 +138,7 @@ export function CustomerChat({ slug }: { slug: string }) {
       if (cancelled) return;
       await beginChat(next, pub, () => cancelled);
     })().catch((cause: unknown) => {
-      if (!cancelled) setNotice(shownError(cause, "Could not open this store"));
+      if (!cancelled) setNotice(shownError(cause, "Could not open this organization"));
     });
     return () => { cancelled = true; };
   }, [slug]);
@@ -168,6 +168,7 @@ export function CustomerChat({ slug }: { slug: string }) {
 
   async function beginChat(session: CustomerSession, pub: PublicStore, cancelled: () => boolean) {
     setCustomer(session);
+    if (pub.name) document.title = pub.name;
     const painted = paintAppearance(session.orgSlug, pub.name, pub.appearance);
     setAppearance({ ...painted, subtitle: pub.subtitle?.trim() || painted.subtitle });
     setStarters(cleanStarters(pub.starters));

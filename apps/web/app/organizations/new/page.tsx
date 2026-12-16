@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api, uploadFile } from "../../../lib/api";
 import { shownError } from "../../../lib/errors";
 import { saveStaff } from "../../../lib/session";
@@ -33,6 +33,10 @@ export default function NewOrganizationPage() {
   const [busy, setBusy] = useState(false);
 
   const slug = slugFromName(name);
+
+  useEffect(() => {
+    document.title = name.trim() || "New organization";
+  }, [name]);
 
   async function create() {
     setBusy(true);
@@ -79,7 +83,7 @@ export default function NewOrganizationPage() {
       const listed = await api<{ knowledgeBases: { id: string }[] }>("/v1/knowledge-bases", { token });
       const base = listed.knowledgeBases[0];
       if (!base) {
-        setError("This store has no document library yet.");
+        setError("This organization has no document library yet.");
         return;
       }
       await uploadFile(token, base.id, file);

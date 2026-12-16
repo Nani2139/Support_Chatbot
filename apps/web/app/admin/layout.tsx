@@ -27,11 +27,13 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
     setStaff(session);
     if (!session) return;
     setStoreName(session.orgName);
+    if (session.orgName) document.title = session.orgName;
     let cancelled = false;
     void (async () => {
       const org = await api<{ name: string; appearance: StoreColors | null }>(`/v1/public/orgs/${session.orgSlug}`);
       if (cancelled) return;
       setStoreName(org.name);
+      if (org.name) document.title = org.name;
       let colors = org.appearance;
       const local = loadAppearance(session.orgSlug);
       if (!colors && session.role === "admin" && colorsDiffer(session.orgSlug, local)) {

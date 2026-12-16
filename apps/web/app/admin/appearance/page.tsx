@@ -57,7 +57,7 @@ export default function AppearancePage() {
     const next = { ...defaultAppearance(slug), companyName: storeName || brandFor(slug).name, logoDataUrl: null };
     setAppearance(next);
     setLogoKey((value) => value + 1);
-    void persist(next, "Reset to the store defaults.");
+    void persist(next, "Reset to the organization defaults.");
   }
 
   const companyName = storeName || brandFor(slug).name;
