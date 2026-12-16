@@ -44,7 +44,8 @@ function LoginForm() {
   const [demo, setDemo] = useState(demoFlagFromEnv);
 
   useEffect(() => {
-    const org = params.get("org")?.trim() ?? "";
+    const fromWindow = new URLSearchParams(window.location.search).get("org")?.trim() ?? "";
+    const org = params.get("org")?.trim() || fromWindow;
     if (!org) return;
     setOrgSlug(org);
     setGuestOrg(org);
