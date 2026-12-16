@@ -254,7 +254,7 @@ pnpm verify:auth
 pnpm verify:scope
 ```
 
-`pnpm test` includes three database integration tests. They skip with `DATABASE_URL is not set` when that variable is missing. With model keys set: `verify:llm`, `verify:ingest`, `verify:retrieval`, `verify:chat`, `verify:scenarios`, `verify:answer`. CI runs the database verifies on every push, and the model verifies only when both keys exist and the pull request is not from a fork.
+`pnpm test` includes three database integration tests. They skip with `DATABASE_URL is not set` when that variable is missing. With model keys set: `verify:llm`, `verify:ingest`, `verify:retrieval`, `verify:chat`, `verify:scenarios`, `verify:answer`. CI runs the database verifies on every push. Model-dependent checks are run manually.
 
 ## Deployed architecture
 

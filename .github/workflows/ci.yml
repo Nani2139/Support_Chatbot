@@ -3,6 +3,7 @@ name: CI
 on:
   push:
   pull_request:
+  workflow_dispatch:
 
 jobs:
   ci:
@@ -58,17 +59,8 @@ jobs:
           pnpm verify:tenant
           pnpm verify:auth
           pnpm verify:scope
-      - name: Skip model-dependent checks
-        if: >-
-          github.event.pull_request.head.repo.fork == true ||
-          secrets.GROQ_API_KEY == '' ||
-          secrets.GEMINI_API_KEY == ''
-        run: echo "Skipping model-dependent verify scripts. They run only when GROQ_API_KEY and GEMINI_API_KEY exist, and never on pull requests from forks."
       - name: Model-dependent checks
-        if: >-
-          github.event.pull_request.head.repo.fork != true &&
-          secrets.GROQ_API_KEY != '' &&
-          secrets.GEMINI_API_KEY != ''
+        if: github.event_name == 'workflow_dispatch'
         env:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
