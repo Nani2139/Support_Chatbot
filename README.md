@@ -1,5 +1,7 @@
 # Support Agent
 
+[![CI](https://github.com/Nani2139/Support_Chatbot/actions/workflows/ci.yml/badge.svg)](https://github.com/Nani2139/Support_Chatbot/actions/workflows/ci.yml)
+
 Multi-tenant AI customer support. Each organization uploads its own knowledge base. Customers chat with an assistant that searches those documents (RAG), keeps conversation context, and can call tools to look up a customer, check an order, open a ticket, or escalate to a human.
 
 Organizations never see each other's customers, documents, tickets, or chats. The API connects as the Postgres role `support_app`, which is not a superuser and cannot bypass row-level security.

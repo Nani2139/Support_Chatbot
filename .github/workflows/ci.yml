@@ -1,0 +1,81 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: support
+          POSTGRES_PASSWORD: support
+          POSTGRES_DB: support_agent
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U support -d support_agent"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_ADMIN_URL: postgresql://support:support@localhost:5432/support_agent
+      APP_DB_PASSWORD: ci-support-app-password
+      DATABASE_URL: postgresql://support_app:ci-support-app-password@localhost:5432/support_agent
+      REDIS_URL: redis://localhost:6379
+      DEMO_MODE: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Enable pnpm
+        run: corepack enable && corepack prepare pnpm@9.15.0 --activate
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Migrate
+        run: pnpm db:migrate
+      - name: Build
+        run: pnpm build
+      - name: Typecheck
+        run: pnpm typecheck
+      - name: Test
+        run: pnpm test
+      - name: Verify tenant, auth, and scope
+        run: |
+          pnpm verify:tenant
+          pnpm verify:auth
+          pnpm verify:scope
+      - name: Skip model-dependent checks
+        if: >-
+          github.event.pull_request.head.repo.fork == true ||
+          secrets.GROQ_API_KEY == '' ||
+          secrets.GEMINI_API_KEY == ''
+        run: echo "Skipping model-dependent verify scripts. They run only when GROQ_API_KEY and GEMINI_API_KEY exist, and never on pull requests from forks."
+      - name: Model-dependent checks
+        if: >-
+          github.event.pull_request.head.repo.fork != true &&
+          secrets.GROQ_API_KEY != '' &&
+          secrets.GEMINI_API_KEY != ''
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          pnpm verify:llm
+          pnpm verify:ingest
+          pnpm verify:retrieval
+          pnpm verify:chat
+          pnpm verify:scenarios
+          pnpm verify:answer
