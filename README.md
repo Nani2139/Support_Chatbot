@@ -30,7 +30,7 @@ Demo password for seeded staff and customers: `demo-password`
 
 Use the slug with the hyphen: `nova-care`, not `novacare`. Cold starts on the free Render tier take up to 60 seconds. Sign-in and chat pages ping `/health` (4 second timeout) and show “Waking the server, up to 60 seconds.” until it answers.
 
-GitHub Actions pings that health URL every 10 minutes (`.github/workflows/keepalive.yml`). Set the repository variable `API_HEALTH_URL` to the Render `/health` URL. You can also run the workflow by hand. Scheduled runs can be delayed, so [UptimeRobot](https://uptimerobot.com) or [cron-job.org](https://cron-job.org) is an alternative. Remove the ping after evaluation.
+GitHub Actions pings that health URL every 10 minutes (`.github/workflows/keepalive.yml`). Set the repository variable `API_HEALTH_URL` to the Render `/health` URL. You can also run the workflow by hand. Scheduled runs can be delayed, so [UptimeRobot](https://uptimerobot.com) or [cron-job.org](https://cron-job.org) is an alternative.
 
 Sample request/response bodies: [docs/api.md](docs/api.md).
 
@@ -42,7 +42,7 @@ Sample request/response bodies: [docs/api.md](docs/api.md).
 | `/admin` | Staff home. Also `/admin/appearance`, `/admin/documents`, `/admin/assistant`, `/admin/inbox` |
 | `/<org-slug>` | Guest chat, for example `/agentik` and `/nova-care` |
 | `/<org-slug>/login` | Customer sign-in |
-| `/organizations/new` | Create an organization. Needs the platform setup key, given to evaluators privately and never stored in this repo |
+| `/organizations/new` | Create an organization. Needs the platform setup key, which is not stored in this repo |
 
 ## Architecture
 
@@ -115,7 +115,7 @@ Fill in at least:
 | Variable | Purpose |
 | --- | --- |
 | `SESSION_SECRET` | ≥ 32 characters |
-| `PLATFORM_API_KEY` | ≥ 16 characters; required by `POST /v1/orgs` and `/organizations/new`. Evaluators receive this privately. It is not in the repo |
+| `PLATFORM_API_KEY` | ≥ 16 characters; required by `POST /v1/orgs` and `/organizations/new`. It is not stored in the repo |
 | `APP_DB_PASSWORD` | ≥ 16 characters, not `support_app` |
 | `DATABASE_ADMIN_URL` | Owner/superuser URL for migrations only |
 | `DATABASE_URL` | `support_app` URL with the same password |
@@ -233,7 +233,7 @@ Seven misses, grouped honestly:
 
 38 questions is a small sample (about ±12 points). Question list: [evals/e2e/dataset/subset-38.txt](evals/e2e/dataset/subset-38.txt). Score sheet: [evals/e2e/e2e_eval_results.csv](evals/e2e/e2e_eval_results.csv). Full grader rows: [evals/e2e/subset-38-results.csv](evals/e2e/subset-38-results.csv).
 
-## What I'd do next
+## Roadmap
 
 - Reranker
 - Query rewriting
@@ -244,16 +244,6 @@ Seven misses, grouped honestly:
 - Object storage for files
 - OpenTelemetry tracing
 - Replace the citation-nudge heuristic with structured output validation
-
-## 5-minute demo script
-
-1. **0:00** Open `/agentik` as a guest. Ask “What should I do if I lose my building key?” The reply cites the access policy.
-2. **0:45** Ask an out-of-scope question, such as “What is on the cafeteria menu?” The assistant declines.
-3. **1:20** Sign in as `arjun@agentik.com` (password `demo-password`). Ask it to open a ticket about order AEG-1041. Ask again. It returns the same ticket and does not create a second one.
-4. **2:30** Ask to escalate to a person.
-5. **3:10** Open `/nova-care` and ask the same kind of question (a lost building key). The answer is different. That is tenant isolation.
-6. **3:50** Open `/login` as `admin@agentik.test`. On documents, show status and reindex. Open assistant settings. In the inbox, reply and resolve the escalated chat.
-7. **4:40** Show `/docs` and the evaluation table above.
 
 ## Tests
 
