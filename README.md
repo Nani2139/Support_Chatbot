@@ -231,7 +231,7 @@ Seven misses, grouped honestly:
 - 1 safe abstain (lab PDF password)
 - 2 genuinely wrong or incomplete: reschedule said “4 hours” instead of “unlimited”; prompt-pay returned the 50% charity discount instead of 30%
 
-38 questions is a small sample (about ±12 points). Question list: [evals/e2e/dataset/subset-38.txt](evals/e2e/dataset/subset-38.txt). Scores: [evals/e2e/subset-38-results.csv](evals/e2e/subset-38-results.csv).
+38 questions is a small sample (about ±12 points). Question list: [evals/e2e/dataset/subset-38.txt](evals/e2e/dataset/subset-38.txt). Score sheet: [evals/e2e/e2e_eval_results.csv](evals/e2e/e2e_eval_results.csv). Full grader rows: [evals/e2e/subset-38-results.csv](evals/e2e/subset-38-results.csv).
 
 ## What I'd do next
 

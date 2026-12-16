@@ -15,7 +15,6 @@ const here = dirname(fileURLToPath(import.meta.url));
 const resultsPath = resolve(here, "../results/results.json");
 const summaryPath = resolve(here, "../results/summary.md");
 const csvPath = resolve(here, "../results/e2e_eval_results.csv");
-const csvPublicPath = resolve(here, "../e2e_eval_results.csv");
 
 const cases = loadCases();
 const byId = new Map(cases.map((item) => [item.id, item]));
@@ -32,8 +31,7 @@ writeFileSync(resultsPath, JSON.stringify(updated, null, 2));
 writeFileSync(summaryPath, renderSummary(cases, updated));
 const csv = renderResultsCsv(cases, updated);
 writeFileSync(csvPath, csv);
-writeFileSync(csvPublicPath, csv);
-console.log(`wrote ${csvPublicPath}`);
+console.log(`wrote ${csvPath}`);
 console.log(renderSummary(cases, updated).split("\n").slice(0, 40).join("\n"));
 
 function rescore(item: E2ECase, row: CaseResult): Pick<CaseResult, "pass" | "scores"> {

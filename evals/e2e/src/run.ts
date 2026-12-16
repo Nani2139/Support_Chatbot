@@ -33,7 +33,6 @@ const progressPath = resolve(resultsDir, "progress.json");
 const summaryPath = resolve(resultsDir, "summary.md");
 const resultsPath = resolve(resultsDir, "results.json");
 const csvPath = resolve(resultsDir, "e2e_eval_results.csv");
-const csvPublicPath = resolve(here, "../e2e_eval_results.csv");
 
 main().catch((error) => {
   console.error(error instanceof Error ? error.message : error);
@@ -125,10 +124,8 @@ async function main(): Promise<void> {
     writeFileSync(summaryPath, renderSummary(selected, ordered));
     const csv = renderResultsCsv(selected, ordered);
     writeFileSync(csvPath, csv);
-    writeFileSync(csvPublicPath, csv);
     console.log(`\nwrote ${summaryPath}`);
     console.log(`wrote ${csvPath}`);
-    console.log(`wrote ${csvPublicPath}`);
     console.log(renderSummary(selected, ordered).split("\n").slice(0, 30).join("\n"));
   } finally {
     await closeDb();

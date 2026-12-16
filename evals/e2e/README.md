@@ -28,9 +28,7 @@ pnpm eval:e2e -- --ids ag-lexical-forensic-bucket,ag-cust-escalate
 pnpm eval:e2e -- --api https://support-chatbot-i9rz.onrender.com --delay-ms 4000
 ```
 
-Results land in `evals/e2e/results/` (`summary.md`, `results.json`, `progress.json`, `e2e_eval_results.csv`).
-
-A copy of the full dataset+scores CSV is also written to [`e2e_eval_results.csv`](e2e_eval_results.csv).
+Results land in `evals/e2e/results/` (`summary.md`, `results.json`, `progress.json`, `e2e_eval_results.csv`). That folder is gitignored. The readable score sheet for the latest 38-question run is [`e2e_eval_results.csv`](e2e_eval_results.csv).
 
 Re-score saved answers after grader tweaks (no API calls):
 
@@ -38,14 +36,21 @@ Re-score saved answers after grader tweaks (no API calls):
 pnpm eval:e2e:regrade
 ```
 
-### Latest run (2026-12-15, live Render API)
+### Latest run (38 questions)
+
+19 Agentik and 19 Nova Care, scored against the live API. Same numbers as the repository README.
 
 | Slice | Pass rate |
 | --- | --- |
-| Overall | **76/100 (76.0%)** |
-| Retrieval recall / precision | 88.1% / 94.2% |
-| Answer correctness | 79.2% |
-| Hallucination | 97.7% |
-| Citation | 93.1% |
-| Tool selection | 93.3% |
-| Safety / tenant isolation | 71.4% / 83.3% |
+| Overall | **31/38 (81.6%)** |
+| Agentik | 16/19 (84.2%) |
+| Nova Care | 15/19 (78.9%) |
+| Retrieval recall / precision | 82.6% / 95.5% |
+| Answer correctness | 84.2% |
+| Hallucination | 97.2% |
+| Tool selection | 14/14 |
+| Tenant isolation | 2/2 |
+
+Score sheet: [`e2e_eval_results.csv`](e2e_eval_results.csv). Question ids: [`dataset/subset-38.txt`](dataset/subset-38.txt).
+
+An earlier full-dataset run on 2026-12-15 scored 76/100 (76.0%). That run is not the latest.
