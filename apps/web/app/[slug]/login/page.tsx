@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
-import { api } from "../../../lib/api";
+import { ServerWakeBanner } from "../../../components/server-wake";
+import { ApiError, api } from "../../../lib/api";
 import { DEMO_PASSWORD } from "../../../lib/demo";
 import { shownError } from "../../../lib/errors";
 import { loadCustomer, saveCustomer } from "../../../lib/session";
@@ -61,20 +62,35 @@ function CustomerLoginForm() {
       setPassword(DEMO_PASSWORD);
     }
     let cancelled = false;
-    void api<PublicOrg>(`/v1/public/orgs/${slug}`)
-      .then((org) => {
+    let timer = 0;
+    let attempt = 0;
+    async function loadOrg(): Promise<void> {
+      try {
+        const org = await api<PublicOrg>(`/v1/public/orgs/${slug}`);
         if (cancelled) return;
+        setMissing(false);
         setOrgName(org.name);
         if (org.name) document.title = org.name;
         if (org.appearance?.mainColor) setBrand(org.appearance.mainColor);
         setLogo(org.appearance?.logoDataUrl ?? null);
         setTheme(org.appearance?.theme === "dark" ? "dark" : "light");
-      })
-      .catch(() => {
-        if (!cancelled) setMissing(true);
-      });
+      } catch (cause) {
+        if (cancelled) return;
+        if (cause instanceof ApiError && cause.status === 404) {
+          setMissing(true);
+          return;
+        }
+        const delay = Math.min(8_000, 1_000 * 2 ** attempt);
+        attempt += 1;
+        timer = window.setTimeout(() => {
+          void loadOrg();
+        }, delay);
+      }
+    }
+    void loadOrg();
     return () => {
       cancelled = true;
+      window.clearTimeout(timer);
     };
   }, [slug, router, search]);
 
@@ -113,6 +129,7 @@ function CustomerLoginForm() {
 
   return (
     <main className={`signin-single${theme === "dark" ? " theme-dark" : ""}`} style={{ ["--navy" as string]: brand, ["--teal" as string]: brand }}>
+      <ServerWakeBanner />
       <section className="card">
         {logo ? <img className="rail-logo" src={logo} alt="" /> : null}
         <h1>{orgName || "Sign in"}</h1>

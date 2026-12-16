@@ -2,6 +2,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
+import { ServerWakeBanner } from "../../components/server-wake";
 import { api } from "../../lib/api";
 import { DEMO_PASSWORD } from "../../lib/demo";
 import { shownError } from "../../lib/errors";
@@ -118,6 +119,7 @@ function LoginForm() {
 
   return (
     <main className="signin">
+      <ServerWakeBanner />
       <section className="card">
         <h1>Team sign in</h1>
         <form className="stack" onSubmit={(event) => { event.preventDefault(); void signIn(); }}>

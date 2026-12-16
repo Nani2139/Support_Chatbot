@@ -26,7 +26,9 @@ Demo password for seeded staff and customers: `demo-password`
 | `agentik` | `admin@agentik.test` | `arjun@agentik.com`, `neha@agentik.com`, `kiran@agentik.com` |
 | `nova-care` | `admin@novacare.test` | `priya@novacare.test`, `rahul@novacare.test`, `sana@novacare.test` |
 
-Use the slug with the hyphen: `nova-care`, not `novacare`. The first request after idle can take 30–60 seconds on the free Render tier.
+Use the slug with the hyphen: `nova-care`, not `novacare`. The first request after idle can take up to 60 seconds on the free Render tier. Sign-in and chat pages ping `/health` (4 second timeout) and show “Waking the server, up to 60 seconds.” until it answers.
+
+GitHub Actions pings that health URL every 10 minutes (`.github/workflows/keepalive.yml`). Set the repository variable `API_HEALTH_URL` to the Render `/health` URL. You can also run the workflow by hand. Scheduled runs can be delayed, so [UptimeRobot](https://uptimerobot.com) or [cron-job.org](https://cron-job.org) is an alternative. Remove the ping after evaluation.
 
 Sample request/response bodies: [docs/api.md](docs/api.md).
 

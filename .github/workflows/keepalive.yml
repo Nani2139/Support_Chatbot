@@ -1,0 +1,22 @@
+name: keepalive
+
+on:
+  schedule:
+    # Every 10 minutes. GitHub may delay scheduled runs.
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping API health
+        env:
+          API_HEALTH_URL: ${{ vars.API_HEALTH_URL }}
+        run: |
+          if [ -z "$API_HEALTH_URL" ]; then
+            echo "Set the repository variable API_HEALTH_URL to the Render /health URL."
+            exit 1
+          fi
+          curl --fail --show-error --silent --max-time 70 "$API_HEALTH_URL"
+          echo

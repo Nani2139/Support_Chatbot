@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ServerWakeBanner } from "./server-wake";
 import { ApiError, api, streamChat } from "../lib/api";
 import { shownError } from "../lib/errors";
 import {
@@ -130,17 +131,37 @@ export function CustomerChat({ slug }: { slug: string }) {
 
   useEffect(() => {
     let cancelled = false;
-    void (async () => {
-      const pub = await api<PublicStore>(`/v1/public/orgs/${slug}`);
-      if (cancelled) return;
-      const session = loadCustomer();
-      const next = session && session.orgSlug === pub.slug ? session : await openGuest(pub);
-      if (cancelled) return;
-      await beginChat(next, pub, () => cancelled);
-    })().catch((cause: unknown) => {
-      if (!cancelled) setNotice(shownError(cause, "Could not open this organization"));
-    });
-    return () => { cancelled = true; };
+    let timer = 0;
+    let attempt = 0;
+    async function open(): Promise<void> {
+      try {
+        const pub = await api<PublicStore>(`/v1/public/orgs/${slug}`);
+        if (cancelled) return;
+        const session = loadCustomer();
+        const next = session && session.orgSlug === pub.slug ? session : await openGuest(pub);
+        if (cancelled) return;
+        await beginChat(next, pub, () => cancelled);
+        if (!cancelled) setNotice("");
+      } catch (cause: unknown) {
+        if (cancelled) return;
+        const status = cause instanceof ApiError ? cause.status : 0;
+        if (status === 404) {
+          setNotice("Could not open this organization");
+          return;
+        }
+        setNotice("");
+        const delay = Math.min(8_000, 1_000 * 2 ** attempt);
+        attempt += 1;
+        timer = window.setTimeout(() => {
+          void open();
+        }, delay);
+      }
+    }
+    void open();
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
   }, [slug]);
 
   useEffect(() => {
@@ -315,7 +336,12 @@ export function CustomerChat({ slug }: { slug: string }) {
   }
 
   if (!customer || !appearance) {
-    return <main className="thread-col">{notice ? <p className="banner error">{notice}</p> : <p className="hint">Loading…</p>}</main>;
+    return (
+      <main className="thread-col">
+        <ServerWakeBanner />
+        {notice ? <p className="banner error">{notice}</p> : <p className="hint">Opening this organization.</p>}
+      </main>
+    );
   }
 
   const active = chats.find((chat) => chat.id === activeId);
@@ -360,6 +386,7 @@ export function CustomerChat({ slug }: { slug: string }) {
         </div>
       </aside>
       <section className="thread-col">
+        <ServerWakeBanner />
         <header className="desktop-head">
           <div>
             <h1>{assistantTitle(appearance.assistantName, appearance.companyName)}</h1>
